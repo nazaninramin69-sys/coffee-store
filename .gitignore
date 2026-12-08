@@ -1,22 +1,15 @@
-# Environment variables
 .env
-.env.*
-!.env.example
-
-# Virtual environment
 .venv/
-
-# Python cache
 __pycache__/
 *.py[cod]
-
-# Testing
 .pytest_cache/
-
-# Logs
-*.log
-
-# Local database and OS files
-*.db
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+.vscode/
+.idea/
 .DS_Store
-Thumbs.db

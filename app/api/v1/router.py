@@ -1,0 +1,10 @@
+from fastapi import APIRouter
+
+from app.api.v1.endpoints.catalog import router as catalog_router
+from app.api.v1.endpoints.admin_catalog import router as admin_catalog_router
+from app.api.v1.endpoints.admin_inventory import router as admin_inventory_router
+
+api_router = APIRouter()
+api_router.include_router(catalog_router)
+api_router.include_router(admin_catalog_router)
+api_router.include_router(admin_inventory_router)
