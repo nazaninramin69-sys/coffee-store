@@ -52,3 +52,12 @@ The V1.4 migration was applied to the project owner’s PostgreSQL database. The
 ## V1.6 verification
 
 `python -m pytest -q`: 84 passed, 3 PostgreSQL tests skipped in the package build (SQLite, DATABASE_URL=sqlite://). On the target PostgreSQL host, set `COFFEE_PG_TEST=1` and rerun pytest to exercise real row locks in fresh temporary schemas. Tests cover duplicate initiation/callback, competing checkout, and payment-versus-cancellation races. They do not prove live PSP behavior. See V1_6_APPLY_GUIDE.md.
+
+
+## V1.7 verification
+
+Package build: `DATABASE_URL=sqlite:// python -m pytest -q` — **95 passed, 6 skipped**. Eleven new tests cover admin access, coupon normalization/validation/caps/limits, read-only quotes, domestic-only shipping, rate snapshots, refund replay, audit consistency, production mock rejection, zero-total and shipped-order rejection, and worker pagination beyond unresolved orders. Three additional opt-in PostgreSQL cases cover concurrent duplicate refunds, refund versus shipment, and concurrent coupon redemption across distinct stock rows. Together with V1.6's three PostgreSQL cases, the expected fully enabled total is **101 passed**.
+
+Run `python scripts/apply_v1_7.py` on the target after preserving `.env`. It verifies migration and schema then executes all tests with temporary PostgreSQL schemas. Do not report the PostgreSQL tests as passed until that run succeeds. The test suite creates mock payments only; it is not a real provider or deployment test.
+
+Offline SQL for the V1.6-to-V1.7 upgrade and its downgrade was generated successfully. Full-history offline SQL generation remains unsupported by an older data-dependent migration that reads live query results; run fresh installations against a real PostgreSQL database instead. Historical migration files were not edited.

@@ -19,6 +19,8 @@ class Coupon(Base):
         CheckConstraint("used_count >= 0", name="ck_coupons_used_count_nonnegative"),
         CheckConstraint("usage_limit IS NULL OR usage_limit > 0", name="ck_coupons_usage_limit_positive"),
         CheckConstraint("expires_at IS NULL OR starts_at IS NULL OR expires_at > starts_at", name="ck_coupons_expiration_after_start"),
+        CheckConstraint("per_user_limit IS NULL OR per_user_limit > 0", name="ck_coupons_per_user_limit_positive"),
+        CheckConstraint("maximum_discount_toman IS NULL OR maximum_discount_toman > 0", name="ck_coupons_max_discount_positive"),
         Index("uq_coupons_code_lower", text("lower(code)"), unique=True),
     )
 
@@ -28,6 +30,8 @@ class Coupon(Base):
     discount_value: Mapped[int] = mapped_column(BigInteger, nullable=False)
     minimum_order_amount_toman: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0", nullable=False)
     usage_limit: Mapped[int | None] = mapped_column(Integer)
+    per_user_limit: Mapped[int | None] = mapped_column(Integer)
+    maximum_discount_toman: Mapped[int | None] = mapped_column(BigInteger)
     used_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings, get_settings
-from app.models import Coupon, Inventory, InventoryMovement, InventoryReservation, Order, Payment
+from app.models import Coupon, Inventory, InventoryMovement, InventoryReservation, Order, Payment, Refund
 from app.services.cart import CartError
 from app.services.payment_gateway import get_gateway
 
@@ -188,9 +188,76 @@ class PaymentService:
             self.db.rollback()
             raise
 
-    def expire(self, limit=100):
+    def refund(self, order_id, admin_id, reason):
+        try:
+            order = self._order(order_id)
+            existing = self.db.scalar(select(Refund).where(Refund.order_id == order.id))
+            if existing is not None:
+                self.db.commit()
+                return existing
+            if order.status not in {"paid", "processing"}:
+                raise CartError("Only paid, unshipped orders can be refunded", 409)
+            payment = self._open(order)
+            if (payment is None or payment.status != "successful" or payment.payment_method != "mock"
+                    or not payment.authority or payment.amount_toman != order.total_toman
+                    or payment.transaction_id != "mock:" + payment.authority):
+                raise CartError("Payment requires reconciliation; mock refund unavailable", 409)
+            gateway = get_gateway(self.settings)
+            rows = list(self.db.scalars(select(InventoryReservation).join(Inventory)
+                .where(InventoryReservation.reference_code == order.order_number)
+                .order_by(Inventory.variant_id, Inventory.id).with_for_update(of=InventoryReservation)))
+            expected, actual = Counter(), Counter()
+            for item in order.items:
+                expected[item.variant_id] += item.quantity
+            pairs = []
+            for row in rows:
+                inv = self.db.get(Inventory, row.inventory_id, with_for_update=True, populate_existing=True)
+                if inv is None or row.status != "fulfilled":
+                    raise CartError("Order fulfillment needs reconciliation", 409)
+                sale = self.db.scalar(select(InventoryMovement).where(
+                    InventoryMovement.inventory_id == inv.id,
+                    InventoryMovement.reference_code == order.order_number,
+                    InventoryMovement.movement_type == "sale"))
+                if sale is None or sale.quantity_delta != -row.quantity:
+                    raise CartError("Order sale audit needs reconciliation", 409)
+                actual[inv.variant_id] += row.quantity
+                pairs.append((row, inv))
+            if not expected or actual != expected:
+                raise CartError("Order stock does not match order items", 409)
+            # Preserve fulfilled reservations as historical records; append compensating return movements.
+            reference = "refund:" + order.order_number
+            for row, inv in pairs:
+                if self.db.scalar(select(InventoryMovement.id).where(
+                    InventoryMovement.inventory_id == inv.id, InventoryMovement.reference_code == reference)):
+                    raise CartError("Stock refund requires reconciliation", 409)
+                inv.on_hand += row.quantity
+                self.db.add(InventoryMovement(inventory_id=inv.id, movement_type="return",
+                    quantity_delta=row.quantity, reference_code=reference, note="Full refund before shipment"))
+            refund = Refund(order_id=order.id, payment_id=payment.id, admin_id=admin_id,
+                            amount_toman=payment.amount_toman, reason=reason,
+                            provider_reference=gateway.refund(payment.authority, payment.amount_toman))
+            self.db.add(refund)
+            payment.status = "refunded"
+            order.status = "refunded"
+            # Completed purchases retain coupon usage even when refunded (anti-abuse policy).
+            self.db.commit()
+            return refund
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def get_refund(self, order_id, user_id=None):
+        stmt = select(Refund).join(Order, Order.id == Refund.order_id).where(Refund.order_id == order_id)
+        if user_id is not None:
+            stmt = stmt.where(Order.user_id == user_id)
+        row = self.db.scalar(stmt)
+        if row is None:
+            raise CartError("Refund not found", 404)
+        return row
+
+    def expire(self, limit=100, after_id=0):
         ids = list(self.db.scalars(select(Order.id).where(Order.status == "pending",
-            Order.payment_due_at <= now()).order_by(Order.payment_due_at, Order.id).limit(limit)))
+            Order.payment_due_at <= now(), Order.id > after_id).order_by(Order.id).limit(limit)))
         self.db.rollback()
         cancelled, skipped = [], []
         for order_id in ids:
@@ -199,7 +266,7 @@ class PaymentService:
                 cancelled.append(order_id)
             except CartError:
                 skipped.append(order_id)
-        return {"cancelled_order_ids": cancelled, "skipped_order_ids": skipped}
+        return {"cancelled_order_ids": cancelled, "skipped_order_ids": skipped, "next_after_id": ids[-1] if len(ids) == limit else None}
 
     def transition(self, order_id, target):
         try:

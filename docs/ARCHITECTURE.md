@@ -44,3 +44,8 @@ Public catalog reads remain unauthenticated. All `/api/v1/admin/*` operations re
 ## Authentication and authorization
 
 Authentication is email/password based. Passwords are hashed using Argon2. Access tokens are signed JWTs with a short expiry. Refresh tokens are opaque random values; only their SHA-256 hashes are persisted. Refresh requests revoke the old token and issue a replacement. Admin APIs depend on the authenticated database user and require `is_admin=true`; the former shared admin API key is no longer an authorization mechanism. The first administrator is provisioned through the interactive CLI. Phone OTP is deferred until an SMS provider is selected.
+
+
+## V1.7 commerce controls
+
+Coupon and shipping administration are separated from customer quote/checkout operations. Coupons are locked at checkout, with discounts expressed in integer Toman and per-user limits derived from non-cancelled orders. Shipping methods provide local, configurable weight-based prices; order snapshots preserve selected codes and names. Refunds take the order lock before verifying fulfillment records and locking stock in consistent order; a compensating movement and immutable refund audit are committed with the payment and order statuses. Only the development mock gateway is supported. The expiry worker is a separate process, scanning by ID with bounded page size. See ADR-015 for policy and integration boundaries.

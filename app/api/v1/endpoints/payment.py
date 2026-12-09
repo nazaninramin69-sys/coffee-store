@@ -52,8 +52,9 @@ def admin_list_orders(status: str | None = None, offset: int = Query(0, ge=0), l
 
 
 @router.post("/admin/orders/expire")
-def expire_orders(limit: int = Query(100, ge=1, le=1000), _: User = Depends(require_admin_user), svc: PaymentService = Depends(service)):
-    return run(svc.expire, limit)
+def expire_orders(limit: int = Query(100, ge=1, le=1000), after_id: int = Query(0, ge=0),
+                  _: User = Depends(require_admin_user), svc: PaymentService = Depends(service)):
+    return run(svc.expire, limit, after_id)
 
 
 @router.patch("/admin/orders/{order_id}/status", response_model=OrderRead)

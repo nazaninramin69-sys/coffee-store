@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from math import ceil
 import secrets
 
 from sqlalchemy import func, select
@@ -11,6 +10,9 @@ from app.models import (
     Address, Cart, CartItem, Coupon, Inventory, InventoryReservation,
     Order, OrderItem, ProductVariant, Warehouse,
 )
+
+
+from app.services.commerce import shipping_price
 
 
 class CartError(Exception):
@@ -117,10 +119,13 @@ class CartService:
             return value.replace(tzinfo=timezone.utc)
         return value
 
-    def _coupon_discount(self, code: str | None, subtotal: int) -> tuple[Coupon | None, int]:
+    def _coupon_discount(self, code: str | None, subtotal: int, user_id: int, *, lock=True) -> tuple[Coupon | None, int]:
         if not code:
             return None, 0
-        coupon = self.db.scalar(select(Coupon).where(func.lower(Coupon.code) == code.strip().lower()).with_for_update())
+        stmt = select(Coupon).where(func.lower(Coupon.code) == code.strip().lower())
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        coupon = self.db.scalar(stmt)
         if coupon is None or not coupon.is_active:
             raise CartError("Coupon is invalid or inactive", 422)
         now = datetime.now(timezone.utc)
@@ -132,15 +137,44 @@ class CartService:
             raise CartError("Coupon has expired", 422)
         if coupon.usage_limit is not None and coupon.used_count >= coupon.usage_limit:
             raise CartError("Coupon usage limit has been reached", 422)
+        if coupon.per_user_limit is not None:
+            uses = self.db.scalar(select(func.count(Order.id)).where(
+                Order.user_id == user_id, Order.coupon_id == coupon.id, Order.status != "cancelled"))
+            if uses >= coupon.per_user_limit:
+                raise CartError("Coupon per-customer usage limit has been reached", 422)
         if subtotal < coupon.minimum_order_amount_toman:
             raise CartError("Order does not meet the coupon minimum amount", 422)
         if coupon.discount_type == "percentage":
             discount = subtotal * coupon.discount_value // 10000
         else:
             discount = coupon.discount_value
+        if coupon.maximum_discount_toman is not None:
+            discount = min(discount, coupon.maximum_discount_toman)
         return coupon, min(discount, subtotal)
 
-    def checkout(self, user_id: int, address_id: int, coupon_code: str | None = None) -> Order:
+    def quote(self, user_id: int, address_id: int, coupon_code=None, shipping_method_code=None):
+        cart = self._cart(user_id, create=False)
+        if cart is None or not cart.items:
+            raise CartError("Your cart is empty", 409)
+        address = self.db.scalar(select(Address).where(Address.id == address_id, Address.user_id == user_id))
+        if address is None:
+            raise CartError("Shipping address not found", 404)
+        if address.country.strip().casefold() not in {"iran", "ir", "ایران"}:
+            raise CartError("Only domestic shipping is supported", 422)
+        subtotal = weight = 0
+        for item in cart.items:
+            variant = item.variant
+            if not variant.is_active or not variant.product.is_active or self.available_quantity(variant.id) < item.quantity:
+                raise CartError("Cart contains unavailable stock", 409)
+            subtotal += variant.price_toman * item.quantity
+            weight += variant.weight_grams * item.quantity
+        _, discount = self._coupon_discount(coupon_code, subtotal, user_id, lock=False)
+        method, shipping = shipping_price(self.db, self.settings, shipping_method_code, subtotal, weight)
+        return dict(subtotal_toman=subtotal, discount_amount_toman=discount, shipping_cost_toman=shipping,
+                    total_toman=subtotal-discount+shipping, total_weight_grams=weight,
+                    shipping_method_code=method.code, shipping_method_name=method.name)
+
+    def checkout(self, user_id: int, address_id: int, coupon_code: str | None = None, shipping_method_code: str | None = None) -> Order:
         try:
             cart = self._cart(user_id, create=False, lock=True)
             if cart is None or not cart.items:
@@ -148,6 +182,9 @@ class CartService:
             address = self.db.scalar(select(Address).where(Address.id == address_id, Address.user_id == user_id))
             if address is None:
                 raise CartError("Shipping address not found", 404)
+
+            if address.country.strip().casefold() not in {"iran", "ir", "ایران"}:
+                raise CartError("Only domestic shipping is supported", 422)
 
             warehouse = self.db.scalar(select(Warehouse).where(
                 Warehouse.code == self.settings.checkout_warehouse_code,
@@ -182,12 +219,9 @@ class CartService:
                 subtotal += variant.price_toman * item.quantity
                 total_weight += variant.weight_grams * item.quantity
 
-            coupon, discount = self._coupon_discount(coupon_code, subtotal)
+            coupon, discount = self._coupon_discount(coupon_code, subtotal, user_id)
             discounted_subtotal = subtotal - discount
-            if subtotal >= self.settings.free_shipping_threshold_toman:
-                shipping = 0
-            else:
-                shipping = self.settings.shipping_base_toman + ceil(total_weight / 1000) * self.settings.shipping_per_kg_toman
+            method, shipping = shipping_price(self.db, self.settings, shipping_method_code, subtotal, total_weight, lock=True)
             total = discounted_subtotal + shipping
             order_number = f"CS-{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(5).upper()}"
             order = Order(
@@ -201,6 +235,9 @@ class CartService:
                 shipping_address=address.address_line,
                 shipping_postal_code=address.postal_code,
                 coupon_id=coupon.id if coupon else None,
+                coupon_code_snapshot=coupon.code if coupon else None,
+                shipping_method_code=method.code,
+                shipping_method_name=method.name,
                 status="pending",
                 payment_due_at=datetime.now(timezone.utc) + timedelta(minutes=self.settings.order_payment_ttl_minutes),
                 subtotal_toman=subtotal,

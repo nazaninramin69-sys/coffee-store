@@ -15,6 +15,7 @@ from app.services.cart import CartError
 class PaymentGateway(Protocol):
     def create(self, order_id: int, amount_toman: int) -> str: ...
     def verify(self, authority: str, amount_toman: int, outcome: str, proof: str) -> bool: ...
+    def refund(self, authority: str, amount_toman: int) -> str: ...
 
 
 class MockGateway:
@@ -23,6 +24,11 @@ class MockGateway:
 
     def create(self, order_id: int, amount_toman: int) -> str:
         return "mock_" + secrets.token_urlsafe(32)
+
+    def refund(self, authority: str, amount_toman: int) -> str:
+        # Pure, deterministic simulation; no external side effects or money movement.
+        digest = hmac.new(self.secret, f"coffee-refund-v1:{authority}:{amount_toman}".encode(), hashlib.sha256).hexdigest()
+        return "mock-refund:" + digest
 
     def sign(self, authority: str, amount_toman: int, outcome: str) -> str:
         return hmac.new(self.secret, f"coffee-mock-v1:{authority}:{amount_toman}:{outcome}".encode(), hashlib.sha256).hexdigest()

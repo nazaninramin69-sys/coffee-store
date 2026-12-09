@@ -107,3 +107,19 @@
 - [ ] Execute 3 opt-in PostgreSQL checkout/payment concurrency tests
 - [ ] Select and integrate real Iranian PSP, reconciliation and refunds
 - [ ] Configure recurring expiry maintenance and production deployment
+
+
+## V1.7 — Refunds, promotions, shipping and expiry worker
+
+- [x] Coupon administration, capped discounts and per-customer limits
+- [x] Shipping method administration, checkout quote and persisted snapshots
+- [x] Full simulated refunds before shipment with stock compensation and audit
+- [x] Standalone periodic expiration worker and bounded page scans
+- [x] Migration `f7c9e1a4b632`, offline PostgreSQL SQL generation and guarded rollout helper
+- [x] 95 SQLite tests passed; 6 PostgreSQL cases collected but skipped during build
+- [ ] Apply V1.7 migration, schema check, and all 101 tests on target PostgreSQL
+- [ ] Supervise expiry worker in deployment
+- [ ] Real PSP refunds/reconciliation, partial/physical returns and zero-total reversal
+- [ ] Production SMS, carrier integration, reporting, CI/CD and external security review
+
+Project owner reported 87 successful V1.6 tests; V1.7 still needs target verification. The local mock gateway does not transfer funds.

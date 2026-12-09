@@ -27,6 +27,8 @@ def test_all_models_are_imported_and_mappers_configure():
         "auth_rate_limit_buckets",
         "carts",
         "cart_items",
+        "refunds",
+        "shipping_methods",
     }
 
     assert set(Base.metadata.tables) == expected_tables

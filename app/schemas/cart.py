@@ -36,6 +36,7 @@ class CartRead(BaseModel):
 class CheckoutRequest(BaseModel):
     address_id: int = Field(gt=0)
     coupon_code: str | None = Field(default=None, max_length=50)
+    shipping_method_code: str | None = Field(default=None, min_length=1, max_length=40)
 
 
 class OrderItemRead(BaseModel):
@@ -72,6 +73,9 @@ class OrderRead(BaseModel):
     items: list[OrderItemRead]
     created_at: datetime
     payment_due_at: datetime | None = None
+    coupon_code_snapshot: str | None = None
+    shipping_method_code: str | None = None
+    shipping_method_name: str | None = None
 
 
 class CheckoutRead(BaseModel):
