@@ -2,36 +2,40 @@
 
 Professional reference backend for a domestic specialty coffee store operating in Iran.
 
-## Current release: V1.2 — Inventory Operations
+## Current release: V1.4 — Phone Authentication and Security
 
-### Architecture and business decisions
-- FastAPI + PostgreSQL + SQLAlchemy 2.x + Alembic
-- Modular Monolith with API, service, repository, schema, and model layers
-- Internal currency: integer Toman only (`BIGINT`)
-- Product identity is separate from purchasable ProductVariant
-- Variant options: package weight (grams) + grind type
-- Inventory is tracked per warehouse and variant
-- `available = on_hand - reserved`
-- Inventory reservations track allocations; inventory movements track physical stock changes
-- Public catalog reads are unauthenticated; administrative writes require a configured bootstrap API key
+### Technology and architecture
+- FastAPI, PostgreSQL, SQLAlchemy 2.x, and Alembic
+- Modular monolith with API, service, repository, schema, and model layers
+- Integer Toman amounts (`BIGINT`) for catalog and inventory prices
+- Product identity separated from purchasable product variants
+- Warehouse-based inventory with reservation and movement ledgers
+- Email/password and Iranian mobile authentication
+- JWT access tokens and rotating opaque refresh tokens
+- Database-backed OTP and authentication rate-limit buckets
 
-## Endpoints
+## API endpoints
 
-Authentication:
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/refresh`
-- `POST /api/v1/auth/logout`
-- `GET /api/v1/auth/me`
+### Authentication
+- `POST /api/v1/auth/register` — register with email, phone, or both
+- `POST /api/v1/auth/login` — email/password or verified phone/password login
+- `POST /api/v1/auth/refresh` — rotate refresh token
+- `POST /api/v1/auth/logout` — revoke submitted refresh token
+- `GET /api/v1/auth/me` — current authenticated user
+- `POST /api/v1/auth/phone/otp/request` — request phone verification or OTP login code
+- `POST /api/v1/auth/phone/otp/verify` — verify phone or complete OTP login
+- `POST /api/v1/auth/password-reset/request` — request phone password-reset code
+- `POST /api/v1/auth/password-reset/confirm` — reset password and revoke refresh sessions
 
-Public:
+### Public catalog and health
 - `GET /health/live`
 - `GET /health/ready`
 - `GET /api/v1/products`
 - `GET /api/v1/products/{slug}`
 - `GET /api/v1/categories`
 
-Administrative (send `Authorization: Bearer <access_token>` for an administrator account):
+### Administrative
+Send `Authorization: Bearer <access_token>` for an active administrator:
 - `GET /api/v1/admin/products`
 - `POST /api/v1/admin/products`
 - `PATCH /api/v1/admin/products/{product_id}`
@@ -49,42 +53,50 @@ Administrative (send `Authorization: Bearer <access_token>` for an administrator
 - `GET /api/v1/admin/variants/{variant_id}/movements`
 
 ## Inventory rules
+- `available = on_hand - reserved`.
 - Reservation does not reduce physical `on_hand`; it increases `reserved`.
 - Release reverses an active reservation.
-- Fulfillment decreases `reserved` and `on_hand`, and records a negative `sale` movement.
-- Adjustments use a signed delta and cannot make `on_hand` negative or less than `reserved`.
+- Fulfillment decreases both `reserved` and `on_hand` and records a negative `sale` movement.
+- Adjustments cannot make `on_hand` negative or reduce it below `reserved`.
 - Returns increase `on_hand` and write a positive `return` movement.
-- Reservation and movement reference codes are unique per inventory to guard against duplicate requests.
-- PostgreSQL write paths lock affected inventory rows with `SELECT ... FOR UPDATE`.
+- Inventory write paths use PostgreSQL row-level locking with `SELECT ... FOR UPDATE`.
 
-## Security note
-Authentication uses email/password credentials, Argon2 password hashing, short-lived JWT access tokens, and rotating opaque refresh tokens stored as hashes. Admin endpoints require an authenticated active user with `is_admin=true`. Create the first administrator using `python -m app.cli create-admin`.
+## Authentication and security
+- Passwords are hashed with Argon2.
+- Access tokens are short-lived JWTs; refresh tokens are opaque and only their SHA-256 hashes are stored.
+- Phone numbers are normalized to `+989xxxxxxxxx`; Persian and Arabic numerals are accepted.
+- Phone/password login requires a verified phone number.
+- OTP values are single-use, expire, have bounded attempts and resend cooldown, and are stored as HMAC-SHA256 hashes.
+- Rate-limit buckets use atomic database upserts and keyed hashes of subject identifiers.
+- Password reset revokes all active refresh-token sessions.
+- Admin authorization uses the persisted `users.is_admin` flag. Create the first admin interactively with `python -m app.cli create-admin`.
 
 ## Setup (PowerShell)
-Requirements: Python 3.13+, PostgreSQL 18 (or a compatible supported PostgreSQL version).
+
+Requirements: Python 3.13+ and PostgreSQL 18 (or a compatible supported PostgreSQL version).
 
 ```powershell
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
-Keep the existing `.env` and `DATABASE_URL`; add a random `JWT_SECRET_KEY` of at least 32 characters. Never overwrite `.env` or commit it.
+Keep the existing `.env` and `DATABASE_URL`; never overwrite `.env` or commit it. Configure:
+- `JWT_SECRET_KEY`: cryptographically random, at least 32 characters.
+- `OTP_SECRET_KEY`: a separate cryptographically random secret, at least 32 characters.
+- `SMS_PROVIDER=console` only for local development.
 
-Run tests before applying the migration:
+Do not use the example placeholder secrets. Generate real secrets before running authentication.
+
+### Migrations
+
+The current database revision before V1.4 is `b7c2d9e41a60`. The V1.4 migration is `c4f8a91d2e70`.
+
+Create and verify a fresh PostgreSQL backup first. Then run:
 
 ```powershell
 pytest -q
 alembic current
 alembic heads
-```
-
-V1.2 migration:
-- Revision: `a81d6e4c9f20`
-- Parent: `9c4e7a1b2d60`
-
-After creating a fresh PostgreSQL backup and confirming the current revision is `9c4e7a1b2d60`, apply:
-
-```powershell
 alembic upgrade head
 alembic current
 alembic check
@@ -97,26 +109,29 @@ Run the application:
 uvicorn app.main:app --reload
 ```
 
-OpenAPI: http://127.0.0.1:8000/docs
+OpenAPI in development: http://127.0.0.1:8000/docs
 
-Automated tests run in an isolated SQLite database. PostgreSQL locking and migration behavior must be verified against PostgreSQL before production.
+### Local OTP delivery and production SMS
+`SMS_PROVIDER=console` is a development-only adapter. It writes the OTP message to the application log so the flow can be tested without purchasing SMS service. It is rejected outside development/test. No SMS vendor has been selected or integrated; implement a provider-specific adapter behind `SmsSender` before production deployment.
 
-
-## Authentication
-
-- `POST /api/v1/auth/register` creates a customer account using full name, email, and password.
-- `POST /api/v1/auth/login` returns an access token and refresh token.
-- `POST /api/v1/auth/refresh` rotates a refresh token; the previous token is revoked.
-- `POST /api/v1/auth/logout` revokes the submitted refresh token.
-- `GET /api/v1/auth/me` returns the authenticated user.
-- Admin endpoints require a JWT belonging to an active user with `is_admin=true`.
-
-Passwords are hashed with Argon2. Access tokens expire after 15 minutes by default; refresh tokens expire after 30 days by default. Refresh token values are never stored in plaintext. Configure `JWT_SECRET_KEY` with a cryptographically random secret.
-
-Create the first administrator interactively after applying migrations:
+### Maintenance
+Create the first administrator:
 
 ```powershell
 python -m app.cli create-admin
 ```
 
-This release uses email/password authentication. Phone OTP and SMS provider integration are intentionally deferred until an SMS provider is selected.
+Remove old OTP records and expired rate-limit buckets periodically:
+
+```powershell
+python -m app.cli cleanup-auth-data
+```
+
+### Compatibility and downgrade
+V1.4 preserves existing email accounts and passwords. The `users.email` column becomes nullable only to allow phone-first accounts. The V1.4 downgrade refuses to run while phone-only users exist; assign an email to every phone-only account before downgrading.
+
+## Verification status
+
+The package-build test suite runs against an isolated SQLite database. PostgreSQL-specific migration and runtime checks must still be run on the target PostgreSQL instance before deployment. A passing SQLite suite does not establish production readiness.
+
+See `docs/BUILD_STATUS.md` and `docs/TESTING.md` for current verification and remaining deployment work.

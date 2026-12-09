@@ -79,3 +79,36 @@ No migration was added in V1.1. The V1 migration `9c4e7a1b2d60` had to be applie
 - The former shared admin API key has been removed from admin authorization.
 - Phone OTP and SMS delivery are deferred until an SMS provider is selected.
 - Rate limiting, email verification, password reset, and production security review remain future hardening tasks.
+
+
+## V1.4 — Phone Authentication and Security
+
+### Added
+- Iranian mobile number normalization to canonical `+989xxxxxxxxx` format, including Persian and Arabic digit input.
+- Phone-only registration while preserving existing email-based accounts and login.
+- Phone/password login gated by successful phone verification.
+- Phone OTP flows for phone verification and passwordless login.
+- Phone-based password reset that revokes all active refresh-token sessions.
+- HMAC-SHA256 OTP hashing with a dedicated `OTP_SECRET_KEY` (or JWT secret fallback).
+- OTP expiry, resend cooldown, single-use codes, and maximum verification attempts.
+- Database-backed rate-limit bucket tracking for registration, login, refresh, logout, OTP, and password-reset endpoints.
+- Development-only console SMS sender interface; production SMS delivery requires a provider-specific adapter.
+- PostgreSQL migration `c4f8a91d2e70` for optional email, phone identity, OTP records, and rate-limit buckets.
+
+### Security and compatibility
+- Existing email/password accounts and refresh-token sessions remain compatible.
+- Existing email values are preserved; email is nullable only for phone-first accounts.
+- Phone numbers are unique after canonical normalization.
+- OTP codes are never returned by API responses and are stored only as keyed hashes.
+- Rate-limit subject identifiers are stored as keyed hashes rather than raw phone numbers or IP addresses.
+- The development console sender logs OTP messages and must not be enabled in production.
+- Production SMS gateway integration, trusted-proxy configuration, and external security review remain deployment tasks.
+
+### API endpoints
+- `POST /api/v1/auth/phone/otp/request`
+- `POST /api/v1/auth/phone/otp/verify`
+- `POST /api/v1/auth/password-reset/request`
+- `POST /api/v1/auth/password-reset/confirm`
+
+### Verification
+- Automated and PostgreSQL integration checks must be run after applying this migration.

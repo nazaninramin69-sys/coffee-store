@@ -8,29 +8,40 @@ Run from the repository root with the virtual environment active:
 pytest -q
 ```
 
-Latest package-build verification: **47 passed** using an isolated in-memory SQLite database. This result was produced in the build environment; rerun the suite on the target Windows/PostgreSQL development machine after replacing the files.
+Package-build verification: **62 passed** using isolated in-memory SQLite. The suite covers catalog, admin authorization, inventory operations, domain constraints, model relationships, health endpoints, email authentication, phone normalization and registration, OTP verification and login, password reset, refresh-session revocation, and rate-limit bucket behavior.
 
-The suite covers catalog APIs, admin JWT authorization, inventory operations, domain constraints, model relationships, health endpoints, registration, login, password hashing, access-token authentication, refresh-token rotation, logout revocation, and customer/admin authorization boundaries.
+## Migration checks
 
-## Migrations
+Current migration chain:
+
+- `a81d6e4c9f20` — inventory reservations
+- `b7c2d9e41a60` — refresh-token sessions
+- `c4f8a91d2e70` — phone authentication, OTP, and rate-limit buckets
+
+Before applying V1.4 to PostgreSQL, create a fresh backup and confirm the current revision is `b7c2d9e41a60`.
 
 ```powershell
 alembic current
 alembic heads
-alembic check
-```
-
-V1.3 adds migration `b7c2d9e41a60` after `a81d6e4c9f20`. Back up PostgreSQL before applying it:
-
-```powershell
 alembic upgrade head
 alembic current
 alembic check
 ```
 
-## Database-specific limitations
+The V1.4 migration SQL was generated in PostgreSQL offline mode as a syntax/DDL review. The target PostgreSQL instance must still execute the migration and `alembic check`.
 
-- The automated suite uses SQLite in-memory databases, not PostgreSQL.
-- SQLite does not implement PostgreSQL row-level `SELECT ... FOR UPDATE` locking semantics.
-- PostgreSQL migration compatibility and refresh-token rotation under concurrent requests must be verified on PostgreSQL.
-- A passing SQLite suite and migration check do not by themselves establish production readiness.
+## PostgreSQL integration checks still required
+
+- Apply migration `c4f8a91d2e70` against the actual PostgreSQL database.
+- Verify `alembic check` reports no pending model changes.
+- Exercise phone registration, OTP, password reset, and rate limits against PostgreSQL.
+- Verify concurrent OTP issuance and rate-limit bucket updates under parallel requests.
+- Verify inventory reservation/fulfillment concurrency (existing V1.2 follow-up).
+
+## Security and deployment limitations
+
+- The console SMS adapter is development-only; select and implement a production SMS provider.
+- Rate limiting uses the ASGI client's direct IP. Behind a reverse proxy, configure trusted proxy handling explicitly; do not trust arbitrary forwarded headers.
+- Rate-limit buckets and old OTP rows should be cleaned periodically with `python -m app.cli cleanup-auth-data`.
+- Email verification, external SMS gateway integration, deployment hardening, and independent security review remain future work.
+- Access JWTs remain valid until their short expiry; password reset revokes refresh sessions but does not immediately revoke already-issued access JWTs.

@@ -23,6 +23,8 @@ def test_all_models_are_imported_and_mappers_configure():
         "coupons",
         "payments",
         "refresh_tokens",
+        "phone_otps",
+        "auth_rate_limit_buckets",
     }
 
     assert set(Base.metadata.tables) == expected_tables

@@ -1,12 +1,14 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.models import RefreshToken, User
+from app.models import PhoneOTP, RefreshToken, User
 from app.schemas.auth import LoginRequest, RegisterRequest
+from app.security.otp import generate_otp, hash_otp, verify_otp_hash
+from app.security.phone import normalize_iranian_phone
 from app.security.tokens import (
     create_access_token,
     create_refresh_token,
@@ -14,6 +16,7 @@ from app.security.tokens import (
     hash_refresh_token,
     verify_password,
 )
+from app.services.sms import SmsDeliveryError, send_sms
 
 
 class AuthError(Exception):
@@ -23,19 +26,35 @@ class AuthError(Exception):
         super().__init__(message)
 
 
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
 class AuthService:
     def __init__(self, db: Session, settings: Settings | None = None):
         self.db = db
         self.settings = settings or get_settings()
 
     def register(self, payload: RegisterRequest) -> User:
-        email = str(payload.email).strip().lower()
-        existing = self.db.scalar(select(User).where(func.lower(User.email) == email))
-        if existing:
-            raise AuthError("An account with this email already exists", 409)
+        email = str(payload.email).strip().lower() if payload.email else None
+        phone = normalize_iranian_phone(payload.phone) if payload.phone else None
+
+        duplicate_conditions = []
+        if email:
+            duplicate_conditions.append(func.lower(User.email) == email)
+        if phone:
+            duplicate_conditions.append(User.phone == phone)
+
+        if duplicate_conditions:
+            from sqlalchemy import or_
+            existing = self.db.scalar(select(User).where(or_(*duplicate_conditions)))
+            if existing:
+                raise AuthError("An account with this email or phone already exists", 409)
+
         user = User(
             full_name=payload.full_name,
             email=email,
+            phone=phone,
             hashed_password=hash_password(payload.password),
             is_active=True,
             is_admin=False,
@@ -46,16 +65,23 @@ class AuthService:
             self.db.refresh(user)
         except IntegrityError as exc:
             self.db.rollback()
-            raise AuthError("An account with this email already exists", 409) from exc
+            raise AuthError("An account with this email or phone already exists", 409) from exc
         return user
 
     def authenticate(self, payload: LoginRequest) -> User:
-        email = str(payload.email).strip().lower()
-        user = self.db.scalar(select(User).where(func.lower(User.email) == email))
+        if payload.email:
+            identity = str(payload.email).strip().lower()
+            user = self.db.scalar(select(User).where(func.lower(User.email) == identity))
+        else:
+            phone = normalize_iranian_phone(payload.phone or "")
+            user = self.db.scalar(select(User).where(User.phone == phone))
+
         if not user or not verify_password(payload.password, user.hashed_password):
             raise AuthError("Invalid email or password", 401)
         if not user.is_active:
             raise AuthError("This account is inactive", 403)
+        if payload.phone and user.phone_verified_at is None:
+            raise AuthError("Verify your phone number before password login", 403)
         return user
 
     def issue_tokens(self, user: User) -> dict:
@@ -90,9 +116,7 @@ class AuthService:
         now = datetime.now(timezone.utc)
         if not stored or stored.revoked_at is not None:
             raise AuthError("Invalid refresh token", 401)
-        expires_at = stored.expires_at
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        expires_at = _as_utc(stored.expires_at)
         if expires_at <= now or not stored.user.is_active:
             stored.revoked_at = now
             self.db.commit()
@@ -109,3 +133,145 @@ class AuthService:
         if stored and stored.revoked_at is None:
             stored.revoked_at = datetime.now(timezone.utc)
             self.db.commit()
+
+    def request_phone_otp(self, phone: str, purpose: str) -> None:
+        phone = normalize_iranian_phone(phone)
+        now = datetime.now(timezone.utc)
+        user = self.db.scalar(select(User).where(User.phone == phone))
+
+        eligible = bool(user and user.is_active)
+        if purpose == "verify_phone":
+            eligible = bool(eligible and user.phone_verified_at is None)
+        elif purpose not in {"login", "password_reset"}:
+            raise AuthError("Unsupported OTP purpose", 422)
+
+        # Do not disclose whether a phone number belongs to an account.
+        if not eligible:
+            return
+
+        latest = self.db.scalar(
+            select(PhoneOTP)
+            .where(
+                PhoneOTP.phone == phone,
+                PhoneOTP.purpose == purpose,
+                PhoneOTP.consumed_at.is_(None),
+            )
+            .order_by(PhoneOTP.created_at.desc())
+            .with_for_update()
+        )
+        if latest and _as_utc(latest.created_at) > now - timedelta(
+            seconds=self.settings.otp_resend_cooldown_seconds
+        ):
+            raise AuthError("Please wait before requesting another code", 429)
+
+        self.db.execute(
+            update(PhoneOTP)
+            .where(
+                PhoneOTP.phone == phone,
+                PhoneOTP.purpose == purpose,
+                PhoneOTP.consumed_at.is_(None),
+            )
+            .values(consumed_at=now)
+        )
+
+        code = generate_otp(self.settings.otp_length)
+        otp = PhoneOTP(
+            phone=phone,
+            purpose=purpose,
+            code_hash=hash_otp(phone, purpose, code, self.settings),
+            expires_at=now + timedelta(seconds=self.settings.otp_ttl_seconds),
+            created_at=now,
+        )
+        self.db.add(otp)
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise AuthError("A verification code was just requested. Please wait before retrying.", 429) from exc
+
+        try:
+            send_sms(
+                self.settings,
+                phone,
+                f"Your Coffee Store code is {code}. It expires in {self.settings.otp_ttl_seconds // 60} minutes.",
+            )
+        except SmsDeliveryError as exc:
+            otp.consumed_at = datetime.now(timezone.utc)
+            self.db.commit()
+            raise AuthError("SMS delivery is not configured", 503) from exc
+
+    def _consume_phone_otp(self, phone: str, code: str, purpose: str) -> PhoneOTP:
+        phone = normalize_iranian_phone(phone)
+        now = datetime.now(timezone.utc)
+        otp = self.db.scalar(
+            select(PhoneOTP)
+            .where(
+                PhoneOTP.phone == phone,
+                PhoneOTP.purpose == purpose,
+                PhoneOTP.consumed_at.is_(None),
+            )
+            .order_by(PhoneOTP.created_at.desc())
+            .with_for_update()
+        )
+        if not otp:
+            raise AuthError("Invalid or expired verification code", 401)
+
+        if _as_utc(otp.expires_at) <= now:
+            otp.consumed_at = now
+            self.db.commit()
+            raise AuthError("Invalid or expired verification code", 401)
+
+        if otp.attempts >= self.settings.otp_max_attempts:
+            otp.consumed_at = now
+            self.db.commit()
+            raise AuthError("Too many incorrect verification attempts", 429)
+
+        if not verify_otp_hash(phone, purpose, code, otp.code_hash, self.settings):
+            otp.attempts += 1
+            if otp.attempts >= self.settings.otp_max_attempts:
+                otp.consumed_at = now
+            self.db.commit()
+            raise AuthError("Invalid or expired verification code", 401)
+
+        otp.consumed_at = now
+        return otp
+
+    def verify_phone_otp(self, phone: str, code: str) -> User:
+        phone = normalize_iranian_phone(phone)
+        user = self.db.scalar(select(User).where(User.phone == phone).with_for_update())
+        if not user or not user.is_active:
+            raise AuthError("Invalid or expired verification code", 401)
+        self._consume_phone_otp(phone, code, "verify_phone")
+        user.phone_verified_at = datetime.now(timezone.utc)
+        self.db.commit()
+        self.db.refresh(user)
+        return user
+
+    def login_with_phone_otp(self, phone: str, code: str) -> dict:
+        phone = normalize_iranian_phone(phone)
+        user = self.db.scalar(select(User).where(User.phone == phone).with_for_update())
+        if not user or not user.is_active:
+            raise AuthError("Invalid or expired verification code", 401)
+        self._consume_phone_otp(phone, code, "login")
+        if user.phone_verified_at is None:
+            user.phone_verified_at = datetime.now(timezone.utc)
+        self.db.flush()
+        return self.issue_tokens(user)
+
+    def request_password_reset(self, phone: str) -> None:
+        self.request_phone_otp(phone, "password_reset")
+
+    def confirm_password_reset(self, phone: str, code: str, new_password: str) -> None:
+        phone = normalize_iranian_phone(phone)
+        user = self.db.scalar(select(User).where(User.phone == phone).with_for_update())
+        if not user or not user.is_active:
+            raise AuthError("Invalid or expired verification code", 401)
+        self._consume_phone_otp(phone, code, "password_reset")
+        user.hashed_password = hash_password(new_password)
+        now = datetime.now(timezone.utc)
+        self.db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        self.db.commit()

@@ -24,7 +24,11 @@ def verify_password(password: str, hashed_password: str) -> bool:
 
 def _jwt_settings(settings: Settings | None = None) -> Settings:
     settings = settings or get_settings()
-    if not settings.jwt_secret_key or len(settings.jwt_secret_key) < 32:
+    if (
+        not settings.jwt_secret_key
+        or len(settings.jwt_secret_key) < 32
+        or settings.jwt_secret_key.startswith("replace-with")
+    ):
         raise RuntimeError("JWT_SECRET_KEY must be configured with at least 32 characters")
     return settings
 
