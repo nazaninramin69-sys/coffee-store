@@ -18,3 +18,7 @@ build/
 *.dump
 .env.*
 !.env.example
+
+# Deployment credentials and source archives
+/deploy/production.env
+*.zip

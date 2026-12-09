@@ -66,3 +66,8 @@ Offline SQL for the V1.6-to-V1.7 upgrade and its downgrade was generated success
 ## V1.8 verification
 
 Package command `DATABASE_URL=sqlite:// python -m pytest -q`: **103 passed, 7 skipped**. Eight new tests cover administrator authorization, cost snapshot preservation, cost privacy, unknown costs, date boundaries and grouping, refund accounting, ranking and pagination, repeat buyers, coupon and stock filters, invalid ranges, and genuine CSV/XLSX exports with formula-safe cells. One new opt-in PostgreSQL test checks UTC grouping despite a different session timezone and exact numeric inventory totals above bigint range. On the target run `python scripts/apply_v1_8.py`; expected total **110 passed** with `COFFEE_PG_TEST=1`. PostgreSQL service/driver was not available in the package-build environment, so these seven cases remain unverified there. The offline upgrade SQL for V1.8 was generated successfully. No real payment settlement is tested.
+
+
+## V1.9 deployment controls
+
+`python scripts/apply_v1_9.py` verifies the V1.8 schema head (no new migration) and runs the entire suite with `COFFEE_PG_TEST=1` on local PostgreSQL. Expected: 129 passed. Build environment: 122 passed, 7 opt-in PostgreSQL skipped. New tests cover rejected unsafe production configurations, independent secrets, HS256-only tokens, pool settings, disabled docs, host/CORS allowlists, security headers, sensitive-validation redaction, generic errors/request logging, and database/schema readiness. GitHub Actions also exercises migrations from an empty PostgreSQL database and builds a non-root Docker image. CI, Docker and actual PostgreSQL were not available during package creation.

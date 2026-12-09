@@ -67,9 +67,11 @@ if __name__ == "__main__":
     elif args.command == "expire-orders":
         expire_orders(args.batch_size)
     elif args.command == "expire-orders-worker":
-        import logging
+        from app.core.config import get_settings
+        from app.core.logging import configure_logging
         from app.services.order_maintenance import run_worker
-        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+        settings = get_settings()
+        configure_logging(settings.app_env, json_output=settings.log_json)
         try:
             run_worker(SessionLocal, interval_seconds=args.interval_seconds, batch_size=args.batch_size)
         except KeyboardInterrupt:
