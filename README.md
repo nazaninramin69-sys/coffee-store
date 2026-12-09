@@ -2,7 +2,7 @@
 
 Professional reference backend for a domestic specialty coffee store operating in Iran.
 
-## Current release: V1.5 — Shopping Cart and Checkout
+## Current release: V1.6 — Payment and Order Lifecycle
 
 ### Technology and architecture
 - FastAPI, PostgreSQL, SQLAlchemy 2.x, and Alembic
@@ -40,6 +40,17 @@ All endpoints require `Authorization: Bearer <access_token>`:
 - `GET /api/v1/orders` — list the current customer's orders
 - `GET /api/v1/orders/{order_id}` — retrieve an owned order
 - `POST /api/v1/orders/{order_id}/cancel` — cancel a pending order and release its stock reservations
+
+
+### Payment lifecycle and addresses (V1.6)
+- `GET /api/v1/addresses`, `POST /api/v1/addresses`, `PUT /api/v1/addresses/{id}`, `DELETE /api/v1/addresses/{id}` — owned Iranian shipping addresses.
+- `POST /api/v1/orders/{id}/payment` — start or reuse a payment attempt (server-calculated amount).
+- `POST /api/v1/payments/mock/{authority}/simulate` — development/test only, authenticated order owner.
+- `POST /api/v1/payments/mock/callback` — verify signed simulated outcome; no real charge.
+- `GET /api/v1/admin/orders`, `PATCH /api/v1/admin/orders/{id}/status`, `POST /api/v1/admin/orders/{id}/cancel`, `POST /api/v1/admin/orders/expire` — admin order workflow.
+- `python -m app.cli expire-orders` — bounded expiry maintenance; schedule externally.
+
+Payments are disabled by default. Mock mode requires an independent secret and a development/test environment. Real Iranian PSP integration, refunds and reconciliation remain pending. See [V1.6 apply guide](V1_6_APPLY_GUIDE.md) and [ADR-014](docs/decisions/ADR-014-payment-order-lifecycle.md).
 
 ### Public catalog and health
 - `GET /health/live`

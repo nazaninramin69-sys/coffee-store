@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from math import ceil
 import secrets
 
@@ -202,6 +202,7 @@ class CartService:
                 shipping_postal_code=address.postal_code,
                 coupon_id=coupon.id if coupon else None,
                 status="pending",
+                payment_due_at=datetime.now(timezone.utc) + timedelta(minutes=self.settings.order_payment_ttl_minutes),
                 subtotal_toman=subtotal,
                 discount_amount_toman=discount,
                 shipping_cost_toman=shipping,
@@ -266,34 +267,5 @@ class CartService:
         return order
 
     def cancel_order(self, user_id: int, order_id: int) -> Order:
-        try:
-            order = self.db.scalar(
-                select(Order).where(Order.id == order_id, Order.user_id == user_id).with_for_update()
-            )
-            if order is None:
-                raise CartError("Order not found", 404)
-            if order.status != "pending":
-                raise CartError("Only pending orders can be cancelled", 409)
-            reservations = list(self.db.scalars(
-                select(InventoryReservation).where(
-                    InventoryReservation.reference_code == order.order_number,
-                    InventoryReservation.status == "active",
-                ).with_for_update()
-            ).all())
-            for reservation in reservations:
-                inventory = self.db.get(Inventory, reservation.inventory_id, with_for_update=True)
-                if inventory is None or inventory.reserved < reservation.quantity:
-                    raise CartError("Inventory reservation is inconsistent; cancellation stopped", 409)
-                inventory.reserved -= reservation.quantity
-                reservation.status = "released"
-                reservation.released_at = datetime.now(timezone.utc)
-            if order.coupon_id is not None:
-                coupon = self.db.get(Coupon, order.coupon_id, with_for_update=True)
-                if coupon is not None and coupon.used_count > 0:
-                    coupon.used_count -= 1
-            order.status = "cancelled"
-            self.db.commit()
-            return self.get_order(user_id, order_id)
-        except CartError:
-            self.db.rollback()
-            raise
+        from app.services.payment import PaymentService
+        return PaymentService(self.db, self.settings).cancel(order_id, user_id=user_id)

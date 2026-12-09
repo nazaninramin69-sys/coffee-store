@@ -1,3 +1,13 @@
+## V1.6 — Payment and Order Lifecycle
+
+- Payment deadlines, unique gateway authorities and one open/successful attempt per order.
+- Opt-in development-only mock gateway, signed callback, replay-safe transactional payment/stock fulfillment.
+- Pending cancellation and expiry, coupon restoration, admin order state transitions.
+- Customer address CRUD with Iranian phone/postal-code normalization.
+- Protected order reservations from direct manual fulfillment/release.
+- Migration `e6b8d0f3a521`, backup helper, 11 new automated tests and 3 opt-in PostgreSQL concurrency tests.
+- Verification: 84 SQLite tests passed; PostgreSQL tests skipped here; offline PostgreSQL SQL generated. Real PSP, refunds, deployment and live database verification pending.
+
 ## V1.5 — Shopping Cart and Checkout
 
 ### Added

@@ -46,11 +46,22 @@ def cleanup_auth_data() -> None:
     print(f"Removed {old_otps} OTP records and {old_buckets} rate-limit buckets.")
 
 
+def expire_orders() -> None:
+    from app.services.payment import PaymentService
+    with SessionLocal() as db:
+        result = PaymentService(db).expire()
+    print(result)
+    if result["skipped_order_ids"]:
+        raise SystemExit(1)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Coffee Store maintenance commands")
-    parser.add_argument("command", choices=["create-admin", "cleanup-auth-data"])
+    parser.add_argument("command", choices=["create-admin", "cleanup-auth-data", "expire-orders"])
     args = parser.parse_args()
     if args.command == "create-admin":
         create_admin()
     elif args.command == "cleanup-auth-data":
         cleanup_auth_data()
+    elif args.command == "expire-orders":
+        expire_orders()

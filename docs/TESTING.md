@@ -48,3 +48,7 @@ The V1.4 migration was applied to the project owner’s PostgreSQL database. The
 - Rate-limit buckets and old OTP rows should be cleaned periodically with `python -m app.cli cleanup-auth-data`.
 - Email verification, external SMS gateway integration, deployment hardening, and independent security review remain future work.
 - Access JWTs remain valid until their short expiry; password reset revokes refresh sessions but does not immediately revoke already-issued access JWTs.
+
+## V1.6 verification
+
+`python -m pytest -q`: 84 passed, 3 PostgreSQL tests skipped in the package build (SQLite, DATABASE_URL=sqlite://). On the target PostgreSQL host, set `COFFEE_PG_TEST=1` and rerun pytest to exercise real row locks in fresh temporary schemas. Tests cover duplicate initiation/callback, competing checkout, and payment-versus-cancellation races. They do not prove live PSP behavior. See V1_6_APPLY_GUIDE.md.
