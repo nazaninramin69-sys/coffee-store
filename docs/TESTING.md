@@ -1,60 +1,36 @@
 # Testing
 
-## Automated test suite
+## Automated suite
 
-Run the test suite from the repository root with the project virtual environment active:
+Run from the repository root with the virtual environment active:
 
 ```powershell
 pytest -q
 ```
 
-The latest local verification reported:
+Latest package-build verification: **47 passed** using an isolated in-memory SQLite database. This result was produced in the build environment; rerun the suite on the target Windows/PostgreSQL development machine after replacing the files.
 
-- **36 passed**
-- Test database: isolated in-memory SQLite
-- One non-blocking Starlette/httpx deprecation warning from the test client dependency
+The suite covers catalog APIs, admin JWT authorization, inventory operations, domain constraints, model relationships, health endpoints, registration, login, password hashing, access-token authentication, refresh-token rotation, logout revocation, and customer/admin authorization boundaries.
 
-List the collected tests with:
-
-```powershell
-pytest --collect-only -q
-```
-
-## Test coverage
-
-The current suite includes:
-
-- Public catalog and category read endpoints
-- Administrative catalog write endpoints and admin-key enforcement
-- Product variant and inventory domain constraints
-- Inventory receipts, balances, reservations, release, fulfillment, adjustments, returns, and movement history
-- Reservation and movement reference uniqueness
-- Health and readiness endpoints
-- ORM mapper configuration and model relationships
-
-## Database migration checks
-
-Check the current revision:
+## Migrations
 
 ```powershell
 alembic current
-```
-
-Check whether ORM metadata differs from the applied database schema:
-
-```powershell
+alembic heads
 alembic check
 ```
 
-The latest local PostgreSQL check reported:
+V1.3 adds migration `b7c2d9e41a60` after `a81d6e4c9f20`. Back up PostgreSQL before applying it:
 
-```text
-No new upgrade operations detected.
+```powershell
+alembic upgrade head
+alembic current
+alembic check
 ```
 
-## Important limitations
+## Database-specific limitations
 
-- The automated suite uses SQLite in-memory databases; it does not run against the developer's PostgreSQL database.
+- The automated suite uses SQLite in-memory databases, not PostgreSQL.
 - SQLite does not implement PostgreSQL row-level `SELECT ... FOR UPDATE` locking semantics.
-- PostgreSQL concurrency behavior for parallel reservation and fulfillment requests remains to be verified.
-- Passing the current automated suite and migration check does not by itself establish production readiness.
+- PostgreSQL migration compatibility and refresh-token rotation under concurrent requests must be verified on PostgreSQL.
+- A passing SQLite suite and migration check do not by themselves establish production readiness.

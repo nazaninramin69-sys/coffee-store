@@ -1,6 +1,8 @@
 from app.models import InventoryMovement, Product, ProductVariant
 
-ADMIN_HEADERS = {"X-Admin-API-Key": "test-admin-key"}
+from app.security.tokens import create_access_token
+
+ADMIN_HEADERS = {"Authorization": "Bearer " + create_access_token(1, settings=__import__("app.core.config", fromlist=["Settings"]).Settings(jwt_secret_key="test-secret-key-for-coffee-store-auth-123456"))}
 
 
 def product_payload(slug="ethiopia-yirgacheffe"):
@@ -23,7 +25,7 @@ def product_payload(slug="ethiopia-yirgacheffe"):
     }
 
 
-def test_admin_write_endpoints_require_key(client):
+def test_admin_write_endpoints_require_admin_jwt(client):
     response = client.post("/api/v1/admin/products", json=product_payload())
     assert response.status_code == 401
 
@@ -110,14 +112,6 @@ def test_missing_category_id_returns_not_found(client):
     assert response.status_code == 404
 
 
-def test_admin_api_is_disabled_when_key_is_not_configured(client):
-    from app.core.config import Settings, get_settings
-    from app.main import app
-
-    app.dependency_overrides[get_settings] = lambda: Settings(admin_api_key=None)
-    response = client.post("/api/v1/admin/products", json=product_payload())
-    assert response.status_code == 503
-    app.dependency_overrides[get_settings] = lambda: Settings(admin_api_key="test-admin-key")
 
 
 def test_category_can_be_updated(client):

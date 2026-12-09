@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.admin_security import require_admin_api_key
+from app.api.dependencies import require_admin_user
 from app.db.session import get_db
 from app.models import Inventory, InventoryMovement, InventoryReservation
 from app.schemas.inventory import (
@@ -25,7 +25,7 @@ from app.services.inventory import InventoryService
 router = APIRouter(
     prefix="/admin",
     tags=["Admin Inventory"],
-    dependencies=[Depends(require_admin_api_key)],
+    dependencies=[Depends(require_admin_user)],
 )
 
 

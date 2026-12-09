@@ -30,7 +30,7 @@ Application use cases own transaction boundaries. Repositories do not commit.
 V1 exposes public read-only catalog endpoints. Product writes and inventory adjustments are intentionally not exposed until authentication and authorization are implemented.
 
 ## Administrative API security (V1.1)
-Public catalog reads remain unauthenticated. All `/api/v1/admin/*` operations require `X-Admin-API-Key`, configured via `ADMIN_API_KEY`. If the setting is absent, administrative endpoints are disabled with HTTP 503; missing or invalid keys return HTTP 401. This is a temporary local bootstrap control only, not production user authentication or RBAC. See ADR-009.
+Public catalog reads remain unauthenticated. All `/api/v1/admin/*` operations require a valid Bearer JWT for an active user with `is_admin=true`. See ADR-011.
 
 ## Catalog write transactions (V1.1)
 - Product creation and its initial variants/zero-stock MAIN warehouse inventory rows are committed as one unit of work.
@@ -39,3 +39,8 @@ Public catalog reads remain unauthenticated. All `/api/v1/admin/*` operations re
 - Products and variants are deactivated instead of hard-deleted to avoid breaking historical references.
 - Stock receipts, reservations, reservation release/fulfillment, adjustments, returns, and movement history are implemented in V1.2.
 - PostgreSQL concurrency behavior still requires integration testing with simultaneous requests before production.
+
+
+## Authentication and authorization
+
+Authentication is email/password based. Passwords are hashed using Argon2. Access tokens are signed JWTs with a short expiry. Refresh tokens are opaque random values; only their SHA-256 hashes are persisted. Refresh requests revoke the old token and issue a replacement. Admin APIs depend on the authenticated database user and require `is_admin=true`; the former shared admin API key is no longer an authorization mechanism. The first administrator is provisioned through the interactive CLI. Phone OTP is deferred until an SMS provider is selected.

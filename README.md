@@ -17,6 +17,13 @@ Professional reference backend for a domestic specialty coffee store operating i
 
 ## Endpoints
 
+Authentication:
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh`
+- `POST /api/v1/auth/logout`
+- `GET /api/v1/auth/me`
+
 Public:
 - `GET /health/live`
 - `GET /health/ready`
@@ -24,7 +31,7 @@ Public:
 - `GET /api/v1/products/{slug}`
 - `GET /api/v1/categories`
 
-Administrative (send `X-Admin-API-Key`):
+Administrative (send `Authorization: Bearer <access_token>` for an administrator account):
 - `GET /api/v1/admin/products`
 - `POST /api/v1/admin/products`
 - `PATCH /api/v1/admin/products/{product_id}`
@@ -51,7 +58,7 @@ Administrative (send `X-Admin-API-Key`):
 - PostgreSQL write paths lock affected inventory rows with `SELECT ... FOR UPDATE`.
 
 ## Security note
-`ADMIN_API_KEY` is a temporary bootstrap mechanism for local admin APIs. Configure a long random secret outside source control. It is not a replacement for end-user authentication, JWT/session management, roles, or a full authorization system. Do not expose this bootstrap-key setup as a public production admin system.
+Authentication uses email/password credentials, Argon2 password hashing, short-lived JWT access tokens, and rotating opaque refresh tokens stored as hashes. Admin endpoints require an authenticated active user with `is_admin=true`. Create the first administrator using `python -m app.cli create-admin`.
 
 ## Setup (PowerShell)
 Requirements: Python 3.13+, PostgreSQL 18 (or a compatible supported PostgreSQL version).
@@ -61,7 +68,7 @@ Requirements: Python 3.13+, PostgreSQL 18 (or a compatible supported PostgreSQL 
 python -m pip install -r requirements.txt
 ```
 
-Keep the existing `.env` and `DATABASE_URL`; add `ADMIN_API_KEY` if it is not already configured. Never overwrite `.env` or commit it.
+Keep the existing `.env` and `DATABASE_URL`; add a random `JWT_SECRET_KEY` of at least 32 characters. Never overwrite `.env` or commit it.
 
 Run tests before applying the migration:
 
@@ -93,3 +100,23 @@ uvicorn app.main:app --reload
 OpenAPI: http://127.0.0.1:8000/docs
 
 Automated tests run in an isolated SQLite database. PostgreSQL locking and migration behavior must be verified against PostgreSQL before production.
+
+
+## Authentication
+
+- `POST /api/v1/auth/register` creates a customer account using full name, email, and password.
+- `POST /api/v1/auth/login` returns an access token and refresh token.
+- `POST /api/v1/auth/refresh` rotates a refresh token; the previous token is revoked.
+- `POST /api/v1/auth/logout` revokes the submitted refresh token.
+- `GET /api/v1/auth/me` returns the authenticated user.
+- Admin endpoints require a JWT belonging to an active user with `is_admin=true`.
+
+Passwords are hashed with Argon2. Access tokens expire after 15 minutes by default; refresh tokens expire after 30 days by default. Refresh token values are never stored in plaintext. Configure `JWT_SECRET_KEY` with a cryptographically random secret.
+
+Create the first administrator interactively after applying migrations:
+
+```powershell
+python -m app.cli create-admin
+```
+
+This release uses email/password authentication. Phone OTP and SMS provider integration are intentionally deferred until an SMS provider is selected.
