@@ -1,0 +1,83 @@
+name: Coffee Store CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_image:
+        description: Publish tested image to GitHub Container Registry (main only)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: coffee_store
+          POSTGRES_USER: coffee_ci
+          POSTGRES_PASSWORD: coffee_ci_test_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U coffee_ci -d coffee_store"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      APP_ENV: test
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg://coffee_ci:coffee_ci_test_only@127.0.0.1:5432/coffee_store
+      JWT_SECRET_KEY: test-secret-key-for-coffee-store-auth-123456
+      OTP_SECRET_KEY: test-only-otp-secret-not-for-deployment
+      SMS_PROVIDER: console
+      PAYMENT_PROVIDER: mock
+      PAYMENT_MOCK_SECRET: test-mock-payment-secret-at-least-32-chars
+      COFFEE_PG_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-runtime.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - run: python -m alembic upgrade head
+      - run: python -m alembic check
+      - run: python -m pytest -q
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag coffee-store:ci .
+      - run: |
+          docker run --rm coffee-store:ci python -c 'import os; assert os.getuid() != 0; from app.main import app; assert app.version == "1.9.0"'
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_image
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish immutable commit tag
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --tag "$image" .
+          docker push "$image"
+          docker logout ghcr.io

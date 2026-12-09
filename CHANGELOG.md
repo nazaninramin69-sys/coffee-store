@@ -1,3 +1,13 @@
+## V1.9 — Deployment & Security Baseline
+
+- Production startup guards for environment, secrets, database credentials, allowed hosts, CORS and simulated providers.
+- HTTP correlation IDs, generic internal errors, redacted validation responses, security headers, structured application logs and schema-aware readiness.
+- Configurable PostgreSQL pool and connection timeouts; separate runtime/test dependencies.
+- Non-root Docker image, local-only dev Compose, production-configured staging API/worker/one-shot migration service, HTTPS proxy and operations documentation.
+- GitHub Actions PostgreSQL migration/test and image validation jobs, optional CI-gated manual GHCR image publication.
+- No database migration or changes to the ten prior revisions. Local apply helper checks existing head and schema then runs tests.
+- Verification: 122 non-PostgreSQL tests passed in this environment, 7 PostgreSQL cases skipped; full target total expected 129. Docker/CI/actual server deployment not executed here.
+
 ## V1.8 — Admin Reporting & Cost Snapshots
 
 - Administrator-only dashboard, daily/monthly/yearly sales, product rankings including unsold items, customer activity, current inventory valuation and low-stock filtering, coupon and refund reporting.

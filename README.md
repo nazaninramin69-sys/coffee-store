@@ -2,7 +2,9 @@
 
 Professional reference backend for a domestic specialty coffee store operating in Iran.
 
-## Current release: V1.8 — Admin Reporting & Cost Snapshots
+## Current release: V1.9 — Deployment & Security Baseline
+
+Local verification: `python scripts/apply_v1_9.py` (no new database migration). See [V1.9 apply guide](V1_9_APPLY_GUIDE.md) and [deployment guide](docs/DEPLOYMENT.md). GitHub Actions checks a fresh PostgreSQL migration, the full test suite and a non-root Docker image. Production configuration rejects mock payment and console SMS. Live PSP/SMS, frontend, actual deployment and independent review remain pending.
 
 ### Technology and architecture
 - FastAPI, PostgreSQL, SQLAlchemy 2.x, and Alembic

@@ -6,9 +6,9 @@ services:
       POSTGRES_USER: coffee_user
       POSTGRES_PASSWORD: coffee_password
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - coffee_store_pgdata:/var/lib/postgresql/data
+      - coffee_store_pg18data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U coffee_user -d coffee_store"]
       interval: 5s
@@ -21,10 +21,10 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://coffee_user:coffee_password@db:5432/coffee_store
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
-  coffee_store_pgdata:
+  coffee_store_pg18data:

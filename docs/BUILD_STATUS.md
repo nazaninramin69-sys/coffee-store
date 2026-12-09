@@ -135,3 +135,16 @@ Project owner reported 87 successful V1.6 tests and 101 successful V1.7 tests. R
 - [x] 103 SQLite tests passed, 7 PostgreSQL cases collected/skipped
 - [ ] Target PostgreSQL migration, schema check and all 110 tests
 - [ ] Production PSP/SMS, reconciliation, returns, deployment, independent security review and frontend
+
+
+## V1.9 — Deployment & security baseline
+
+- [x] Startup configuration safeguards, HTTP headers, validation redaction, request correlation and JSON application logs
+- [x] Production schema-aware readiness and database connection pool tuning
+- [x] Non-root Dockerfile and separate production-configured staging Compose / expiry worker
+- [x] GitHub Actions clean PostgreSQL migration, tests and image verification definitions
+- [x] CI-gated manual GHCR publication definition and operations guide
+- [x] No schema change; ten existing migrations preserved
+- [x] 122 non-PostgreSQL tests passed; 7 PostgreSQL cases skipped in build environment
+- [ ] Verify 129 tests and schema on target PostgreSQL; execute GitHub Actions/Docker jobs
+- [ ] Real PSP and SMS, full operational/security review, restore drill, real deployment, frontend
