@@ -23,7 +23,7 @@
 - [x] Inventory migration `a81d6e4c9f20`
 - [ ] Verify PostgreSQL concurrency behavior with parallel reservation/fulfillment requests
 
-## V1.3 — Authentication and Authorization
+## V1.3 — Email Authentication and Authorization
 
 - [x] Email/password registration and login
 - [x] Argon2 password hashing
@@ -34,26 +34,46 @@
 - [x] Admin authorization based on persisted `is_admin` flag
 - [x] Interactive first-admin CLI command
 - [x] Refresh-token migration `b7c2d9e41a60`
-- [x] Automated suite: 47 tests pass in isolated SQLite (local verification)
-- [ ] Apply V1.3 migration and verify `alembic check` against PostgreSQL
-- [ ] Phone OTP and SMS provider integration (deferred pending provider selection)
-- [ ] Email verification, password reset, and authentication rate limiting
-- [ ] Production security review
+- [x] 47 automated tests passed on isolated SQLite
+- [x] Project owner's PostgreSQL migration, schema check, and manual API verification
+
+## V1.4 — Phone Authentication and Security
+
+- [x] Iranian mobile normalization (Persian/Arabic digits and common domestic/international formats)
+- [x] Phone-first registration while preserving existing email accounts
+- [x] Phone/password login after phone verification
+- [x] OTP phone verification
+- [x] Passwordless phone OTP login
+- [x] Phone-based password reset and refresh-session revocation
+- [x] OTP HMAC hashing, expiry, attempt limit, single-use behavior, and resend cooldown
+- [x] Atomic database-backed authentication rate-limit buckets
+- [x] Development-only console SMS sender interface
+- [x] OTP and rate-limit cleanup CLI command
+- [x] Migration `c4f8a91d2e70`
+- [x] Package suite: 62 tests passed on isolated SQLite
+- [x] PostgreSQL migration SQL generated successfully in offline mode for review
+- [ ] Apply V1.4 migration and run `alembic check` on the target PostgreSQL database
+- [ ] Run V1.4 API and concurrency checks against PostgreSQL
+- [ ] Select and integrate a production SMS provider
+- [ ] Configure trusted proxy IP handling when deployed behind a reverse proxy
+- [ ] External production security review
 
 ## Important security notes
 
-- Admin endpoints now require a Bearer JWT for an active user with `is_admin=true`; the old shared admin API key is no longer used.
-- Configure a random `JWT_SECRET_KEY` outside source control.
+- Admin endpoints require a Bearer JWT for an active user with `is_admin=true`.
+- Configure separate random `JWT_SECRET_KEY` and `OTP_SECRET_KEY` values outside source control.
 - The first administrator is provisioned interactively with `python -m app.cli create-admin`.
-- This release is not production-ready until PostgreSQL migration/integration checks, rate limiting, recovery flows, and a security review are complete.
+- `SMS_PROVIDER=console` is development-only and logs OTP messages; never use it in production.
+- Rate-limit buckets use fixed time windows and atomic database upserts. Run `python -m app.cli cleanup-auth-data` periodically.
+- Password reset revokes refresh sessions. Already-issued access JWTs remain valid until their short expiry.
+- This project is not production-ready until the remaining PostgreSQL, SMS-provider, proxy, and independent security checks are complete.
 
 ## Later phases
 
-- [ ] Phone OTP and SMS integration
-- [ ] Email verification and password reset
+- [ ] Email verification
 - [ ] Cart and checkout
 - [ ] Order creation and order lifecycle APIs
 - [ ] Payment lifecycle and provider integration
 - [ ] Coupons, tax, shipping, and refunds
-- [ ] PostgreSQL integration and concurrency tests
+- [ ] PostgreSQL inventory concurrency tests
 - [ ] CI/CD and deployment hardening

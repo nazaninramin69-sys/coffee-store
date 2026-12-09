@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -15,6 +16,17 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://coffee_user:coffee_password@localhost:5432/coffee_store"
     )
+
+    # Phone authentication and one-time passwords.
+    otp_secret_key: str | None = None
+    otp_length: Literal[6] = 6
+    otp_ttl_seconds: int = 300
+    otp_max_attempts: int = 5
+    otp_resend_cooldown_seconds: int = 60
+    sms_provider: str = "console"
+
+    # Database-backed authentication rate limiting.
+    auth_rate_limit_enabled: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -1,10 +1,11 @@
 import argparse
 import getpass
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.db.session import SessionLocal
-from app.models import User
+from app.models import AuthRateLimitBucket, PhoneOTP, User
 from app.security.tokens import hash_password
 
 
@@ -30,9 +31,26 @@ def create_admin() -> None:
         print(f"Administrator created: {email}")
 
 
+def cleanup_auth_data() -> None:
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        old_otps = db.execute(
+            delete(PhoneOTP).where(PhoneOTP.created_at < now - timedelta(days=30))
+        ).rowcount or 0
+        old_buckets = db.execute(
+            delete(AuthRateLimitBucket).where(
+                AuthRateLimitBucket.window_start < now - timedelta(days=2)
+            )
+        ).rowcount or 0
+        db.commit()
+    print(f"Removed {old_otps} OTP records and {old_buckets} rate-limit buckets.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Coffee Store maintenance commands")
-    parser.add_argument("command", choices=["create-admin"])
+    parser.add_argument("command", choices=["create-admin", "cleanup-auth-data"])
     args = parser.parse_args()
     if args.command == "create-admin":
         create_admin()
+    elif args.command == "cleanup-auth-data":
+        cleanup_auth_data()
