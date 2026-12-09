@@ -84,6 +84,8 @@ class PaymentService:
                 self.db.commit()
                 return order, result
             self._pending(order)
+            if self.settings.is_production and self.settings.payment_provider == "disabled":
+                raise CartError("Payment gateway is not configured", 503)
             existing = self._open(order)
             if existing and existing.status != "pending":
                 raise CartError("Payment needs reconciliation", 409)

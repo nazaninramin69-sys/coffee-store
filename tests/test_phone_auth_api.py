@@ -41,6 +41,7 @@ def verify_otp(client, code, phone="09123456789", purpose="verify_phone"):
         "phone": phone,
         "code": code,
         "purpose": purpose,
+        **({"password": "correct-horse-battery-123"} if purpose == "verify_phone" else {}),
     })
 
 
@@ -108,10 +109,12 @@ def test_phone_verification_and_password_login(client, monkeypatch, db_session):
     assert login.json()["user"]["phone"] == "+989123456789"
 
 
-def test_phone_otp_login_verifies_phone_and_issues_tokens(client, monkeypatch):
+def test_verified_phone_otp_login_issues_tokens(client, monkeypatch):
     messages = capture_sms(monkeypatch)
     assert register_phone(client).status_code == 201
 
+    assert request_otp(client).status_code == 200
+    assert verify_otp(client, extract_code(messages)).status_code == 200
     assert request_otp(client, purpose="login").status_code == 200
     code = extract_code(messages)
 

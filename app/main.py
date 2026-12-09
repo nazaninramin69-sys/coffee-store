@@ -15,7 +15,7 @@ def create_app(settings=None):
     settings.validate_deployment()
     configure_logging(settings.app_env, json_output=settings.log_json)
     docs_enabled = settings.debug and not settings.is_production
-    application = FastAPI(title=settings.app_name, version="1.9.0", debug=False,
+    application = FastAPI(title=settings.app_name, version="2.0.0", debug=False,
                           docs_url="/docs" if docs_enabled else None,
                           redoc_url="/redoc" if docs_enabled else None,
                           openapi_url="/openapi.json" if docs_enabled else None)

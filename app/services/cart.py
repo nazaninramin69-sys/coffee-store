@@ -175,6 +175,8 @@ class CartService:
                     shipping_method_code=method.code, shipping_method_name=method.name)
 
     def checkout(self, user_id: int, address_id: int, coupon_code: str | None = None, shipping_method_code: str | None = None) -> Order:
+        if self.settings.is_production and self.settings.payment_provider == "disabled":
+            raise CartError("Checkout is disabled until a production payment provider is configured", 503)
         try:
             cart = self._cart(user_id, create=False, lock=True)
             if cart is None or not cart.items:

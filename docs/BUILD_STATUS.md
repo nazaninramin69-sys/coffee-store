@@ -148,3 +148,16 @@ Project owner reported 87 successful V1.6 tests and 101 successful V1.7 tests. R
 - [x] 122 non-PostgreSQL tests passed; 7 PostgreSQL cases skipped in build environment
 - [ ] Verify 129 tests and schema on target PostgreSQL; execute GitHub Actions/Docker jobs
 - [ ] Real PSP and SMS, full operational/security review, restore drill, real deployment, frontend
+
+
+## V2.0 — Final reference release and QA
+
+- [x] Final identity activation hardening and serialized refresh/reset; legacy identity compatibility policy documented
+- [x] Disabled-provider checkout/payment and phone registration/OTP guards
+- [x] End-to-end mock purchase, refund and reporting regression; 130 non-PostgreSQL tests passed
+- [x] Nine opt-in PostgreSQL cases collected (seven prior, two new auth concurrency cases), no migration change
+- [x] Guarded rollout/test gate, CI Docker liveness check, release checklist and security policy
+- [ ] Owner runs 139 tests with zero skips and confirms schema check; final PR and CI checks
+- [ ] Real provider integration, identity review, external security review, restore drill, deployment, frontend
+
+The owner reported 129 V1.9 tests successful. V2.0 PostgreSQL, Docker and CI have not been independently executed during package creation. See [final release checklist](RELEASE_CHECKLIST.md) for current evidence and the remaining go-live gates; earlier version sections are historical.
