@@ -12,9 +12,10 @@ from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.coupon import Coupon
 from app.models.payment import Payment
+from app.models.refresh_token import RefreshToken
 
 __all__ = [
     "product_category", "Product", "Category", "ProductVariant", "Warehouse",
     "Inventory", "InventoryMovement", "InventoryReservation", "User", "Address", "Order", "OrderItem",
-    "Coupon", "Payment",
+    "Coupon", "Payment", "RefreshToken",
 ]

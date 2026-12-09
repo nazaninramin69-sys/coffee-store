@@ -8,7 +8,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
     debug: bool = True
     api_v1_prefix: str = "/api/v1"
-    admin_api_key: str | None = None
+    jwt_secret_key: str | None = None
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
     database_url: str = (
         "postgresql+psycopg://coffee_user:coffee_password@localhost:5432/coffee_store"
     )

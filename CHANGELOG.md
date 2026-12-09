@@ -60,3 +60,22 @@ This release builds on V1 without changing the database schema or adding an Alem
 
 ### Database
 No migration was added in V1.1. The V1 migration `9c4e7a1b2d60` had to be applied first.
+
+
+## V1.3 — Authentication and Authorization
+
+### Added
+- Email/password registration and login with Argon2 password hashing.
+- Short-lived JWT access tokens and opaque refresh tokens.
+- Refresh-token rotation and logout revocation; only SHA-256 token hashes are persisted.
+- Authenticated current-user endpoint.
+- Role-based admin authorization using the persisted `users.is_admin` flag.
+- Interactive CLI command to provision the first administrator.
+- Alembic migration `b7c2d9e41a60` for refresh-token sessions.
+
+### Security notes
+- Configure a random `JWT_SECRET_KEY` of at least 32 characters.
+- Access tokens expire after 15 minutes by default; refresh tokens expire after 30 days.
+- The former shared admin API key has been removed from admin authorization.
+- Phone OTP and SMS delivery are deferred until an SMS provider is selected.
+- Rate limiting, email verification, password reset, and production security review remain future hardening tasks.

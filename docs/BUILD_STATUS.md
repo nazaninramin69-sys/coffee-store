@@ -3,54 +3,57 @@
 ## V1 — Catalog and Inventory Foundation
 
 - [x] Product/ProductVariant separation
-- [x] Warehouse-based inventory model
-- [x] Inventory movement ledger model
-- [x] Integer Toman ORM fields
+- [x] Warehouse-based inventory model and movement ledger
+- [x] Integer Toman amounts
 - [x] Public read-only catalog API
-- [x] Repository/service/API layers for catalog reads
-- [x] PostgreSQL migration authored and applied locally (`9c4e7a1b2d60`)
-- [x] `alembic check` reported no new upgrade operations after V1
-- [x] Initial SQLite automated tests passed
+- [x] PostgreSQL catalog migration `9c4e7a1b2d60`
 
 ## V1.1 — Admin Catalog Management
 
-- [x] Product create/update/deactivate endpoints
-- [x] Product variant create/update/deactivate endpoints
-- [x] Category create/update endpoints
-- [x] Stock receipt updates inventory and writes a movement in one transaction
-- [x] Temporary bootstrap admin API key guard
-- [x] Product/catalog/admin tests passed in isolated SQLite
+- [x] Product, variant, and category administration
+- [x] Stock receipt workflow with movement ledger
+- [x] Temporary shared admin API key (historical; superseded in V1.3)
 
 ## V1.2 — Inventory Operations
 
-- [x] Inventory balance read endpoint
-- [x] Reservation creation and reference uniqueness
-- [x] Reservation release
-- [x] Reservation fulfillment and sale movement
-- [x] Signed stock adjustment with reserved-stock guard
-- [x] Customer return receipt
-- [x] Paginated movement history
-- [x] Unique inventory movement references
-- [x] PostgreSQL row-level locking added to write paths
-- [x] V1.2 migration `a81d6e4c9f20` applied to the owner's PostgreSQL database
-- [x] `alembic check` reports no new upgrade operations
-- [x] Manual API checks performed for inventory balance, reservation, release, fulfillment, adjustment, return, and movement history
-- [x] Automated suite: 36 tests pass in isolated SQLite
+- [x] Inventory balance endpoint
+- [x] Reservations, release, and fulfillment
+- [x] Stock adjustments and returns
+- [x] Paginated movement history and idempotency guards
+- [x] Inventory migration `a81d6e4c9f20`
 - [ ] Verify PostgreSQL concurrency behavior with parallel reservation/fulfillment requests
 
-## Security limitations
+## V1.3 — Authentication and Authorization
 
-The bootstrap admin API key is an interim control for local development. It is not end-user authentication, role-based access control (RBAC), or a production-ready admin system.
+- [x] Email/password registration and login
+- [x] Argon2 password hashing
+- [x] Short-lived JWT access tokens
+- [x] Opaque refresh tokens stored as SHA-256 hashes
+- [x] Refresh token rotation and logout revocation
+- [x] Current-user endpoint
+- [x] Admin authorization based on persisted `is_admin` flag
+- [x] Interactive first-admin CLI command
+- [x] Refresh-token migration `b7c2d9e41a60`
+- [x] Automated suite: 47 tests pass in isolated SQLite (local verification)
+- [ ] Apply V1.3 migration and verify `alembic check` against PostgreSQL
+- [ ] Phone OTP and SMS provider integration (deferred pending provider selection)
+- [ ] Email verification, password reset, and authentication rate limiting
+- [ ] Production security review
 
-Complete authentication and authorization before deployment. Do not expose the bootstrap admin key or administrative endpoints publicly without an appropriate security design.
+## Important security notes
+
+- Admin endpoints now require a Bearer JWT for an active user with `is_admin=true`; the old shared admin API key is no longer used.
+- Configure a random `JWT_SECRET_KEY` outside source control.
+- The first administrator is provisioned interactively with `python -m app.cli create-admin`.
+- This release is not production-ready until PostgreSQL migration/integration checks, rate limiting, recovery flows, and a security review are complete.
 
 ## Later phases
 
-- [ ] Customer phone/password and phone/OTP authentication
-- [ ] JWT/session lifecycle and RBAC
+- [ ] Phone OTP and SMS integration
+- [ ] Email verification and password reset
 - [ ] Cart and checkout
 - [ ] Order creation and order lifecycle APIs
-- [ ] Payment lifecycle and payment provider integration
+- [ ] Payment lifecycle and provider integration
 - [ ] Coupons, tax, shipping, and refunds
 - [ ] PostgreSQL integration and concurrency tests
 - [ ] CI/CD and deployment hardening

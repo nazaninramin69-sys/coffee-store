@@ -22,6 +22,7 @@ def test_all_models_are_imported_and_mappers_configure():
         "order_items",
         "coupons",
         "payments",
+        "refresh_tokens",
     }
 
     assert set(Base.metadata.tables) == expected_tables

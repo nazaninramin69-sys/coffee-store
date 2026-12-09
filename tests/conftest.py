@@ -69,7 +69,7 @@ def configure_test_admin_key():
 
     previous_override = app.dependency_overrides.get(get_settings)
     app.dependency_overrides[get_settings] = lambda: Settings(
-        admin_api_key="test-admin-key"
+        jwt_secret_key="test-secret-key-for-coffee-store-auth-123456"
     )
     try:
         yield
@@ -78,3 +78,17 @@ def configure_test_admin_key():
             app.dependency_overrides.pop(get_settings, None)
         else:
             app.dependency_overrides[get_settings] = previous_override
+
+
+@pytest.fixture(autouse=True)
+def seed_test_admin(db_session):
+    from app.models import User
+    from app.security.tokens import hash_password
+
+    if db_session.get(User, 1) is None:
+        db_session.add(User(
+            id=1, full_name="Test Administrator", email="test-admin@example.com",
+            hashed_password=hash_password("test-admin-password-123"),
+            is_active=True, is_admin=True,
+        ))
+        db_session.commit()

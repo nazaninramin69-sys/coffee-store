@@ -1,6 +1,8 @@
 from app.models import Inventory, InventoryMovement, InventoryReservation
 
-ADMIN_HEADERS = {"X-Admin-API-Key": "test-admin-key"}
+from app.security.tokens import create_access_token
+
+ADMIN_HEADERS = {"Authorization": "Bearer " + create_access_token(1, settings=__import__("app.core.config", fromlist=["Settings"]).Settings(jwt_secret_key="test-secret-key-for-coffee-store-auth-123456"))}
 
 
 def create_variant(client, slug="ethiopia-yirgacheffe"):
