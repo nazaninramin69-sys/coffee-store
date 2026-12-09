@@ -2,7 +2,7 @@
 
 Professional reference backend for a domestic specialty coffee store operating in Iran.
 
-## Current release: V1.7 — Refunds, Promotions, Shipping & Expiry Worker
+## Current release: V1.8 — Admin Reporting & Cost Snapshots
 
 ### Technology and architecture
 - FastAPI, PostgreSQL, SQLAlchemy 2.x, and Alembic
@@ -15,6 +15,14 @@ Professional reference backend for a domestic specialty coffee store operating i
 - Database-backed OTP and authentication rate-limit buckets
 - Per-customer shopping carts and transactional checkout with inventory reservations
 - Order snapshots, coupon discounts, and configurable weight-based shipping
+
+## Admin reporting (V1.8)
+
+Administrator Bearer JWT required for `GET /api/v1/admin/reports/{report}`. Supported reports: `dashboard`, `sales`, `products`, `customers`, `inventory`, `coupons`, `refunds`. Add `format=csv` or `format=xlsx` to export; JSON is the default. Example: `/api/v1/admin/reports/sales?start_date=2026-01-01&end_date=2026-12-31&group_by=month`.
+
+Sales reports group orders by creation date (UTC, Gregorian) and current status. Retained orders are paid, processing, shipped, or delivered; refunded orders are excluded from retained totals. Refund-event reports use refund creation dates. This is not a cash-flow or audited financial statement, and simulated payments are included. The dashboard exposes an estimated merchandise margin only when every retained order has complete cost and item snapshots; unknown historical costs stay null. Shipping charged is not shipping expense. Current inventory value is a catalog-price or current configured unit-cost estimate, not FIFO/weighted-average valuation. Customers are counted without exporting contact details. See [V1.8 apply guide](V1_8_APPLY_GUIDE.md) and [ADR-016](docs/decisions/ADR-016-admin-reporting.md).
+
+Set optional `unit_cost_toman` with `PATCH /api/v1/admin/variants/{variant_id}` (administrator only). It is copied into new order items at checkout; existing orders are not backfilled. No browser-based admin dashboard is provided; this release supplies backend APIs for a future UI.
 
 ## API endpoints
 
@@ -123,13 +131,13 @@ Do not use the example placeholder secrets. Generate real secrets before running
 
 ### Migrations
 
-V1.7 migration is `f7c9e1a4b632`, following V1.6 `e6b8d0f3a521`. For an existing V1.6 installation, use the guarded rollout script from the repository root:
+V1.8 migration is `a8d1e4b7c903`, following V1.7 `f7c9e1a4b632`. For an existing V1.7 installation, use the guarded rollout script from the repository root:
 
 ```powershell
-python scripts/apply_v1_7.py
+python scripts/apply_v1_8.py
 ```
 
-It checks revisions, creates an external backup, applies the migration, checks the schema and runs the full SQLite and opt-in PostgreSQL suite once. For a fresh install use the normal `alembic upgrade head` after configuring a new database; the guarded script intentionally expects an existing V1.6 or V1.7 database.
+It installs dependencies (including openpyxl), checks revisions, creates an external backup, applies the migration, checks the schema and runs the full SQLite and opt-in PostgreSQL suite once. For a fresh install use the normal `alembic upgrade head` after configuring a new database; the guarded script intentionally expects an existing V1.7 or V1.8 database.
 
 Run the application:
 

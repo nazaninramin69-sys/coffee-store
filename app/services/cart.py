@@ -195,6 +195,7 @@ class CartService:
 
             items = sorted(cart.items, key=lambda row: row.variant_id)
             inventory_by_variant: dict[int, Inventory] = {}
+            variant_by_id: dict[int, ProductVariant] = {}
             subtotal = 0
             total_weight = 0
             for item in items:
@@ -216,6 +217,7 @@ class CartService:
                         f"Insufficient stock for {variant.sku}: requested {item.quantity}, available {available}", 409
                     )
                 inventory_by_variant[variant.id] = inventory
+                variant_by_id[variant.id] = variant
                 subtotal += variant.price_toman * item.quantity
                 total_weight += variant.weight_grams * item.quantity
 
@@ -249,7 +251,7 @@ class CartService:
             self.db.flush()
 
             for item in items:
-                variant = item.variant
+                variant = variant_by_id[item.variant_id]
                 inventory = inventory_by_variant[variant.id]
                 inventory.reserved += item.quantity
                 self.db.add(InventoryReservation(
@@ -270,6 +272,7 @@ class CartService:
                     variant_grind_type=variant.grind_type,
                     quantity=item.quantity,
                     unit_price_toman=variant.price_toman,
+                    unit_cost_toman=variant.unit_cost_toman,
                     total_price_toman=variant.price_toman * item.quantity,
                 ))
             if coupon:

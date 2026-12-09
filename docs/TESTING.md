@@ -61,3 +61,8 @@ Package build: `DATABASE_URL=sqlite:// python -m pytest -q` — **95 passed, 6 s
 Run `python scripts/apply_v1_7.py` on the target after preserving `.env`. It verifies migration and schema then executes all tests with temporary PostgreSQL schemas. Do not report the PostgreSQL tests as passed until that run succeeds. The test suite creates mock payments only; it is not a real provider or deployment test.
 
 Offline SQL for the V1.6-to-V1.7 upgrade and its downgrade was generated successfully. Full-history offline SQL generation remains unsupported by an older data-dependent migration that reads live query results; run fresh installations against a real PostgreSQL database instead. Historical migration files were not edited.
+
+
+## V1.8 verification
+
+Package command `DATABASE_URL=sqlite:// python -m pytest -q`: **103 passed, 7 skipped**. Eight new tests cover administrator authorization, cost snapshot preservation, cost privacy, unknown costs, date boundaries and grouping, refund accounting, ranking and pagination, repeat buyers, coupon and stock filters, invalid ranges, and genuine CSV/XLSX exports with formula-safe cells. One new opt-in PostgreSQL test checks UTC grouping despite a different session timezone and exact numeric inventory totals above bigint range. On the target run `python scripts/apply_v1_8.py`; expected total **110 passed** with `COFFEE_PG_TEST=1`. PostgreSQL service/driver was not available in the package-build environment, so these seven cases remain unverified there. The offline upgrade SQL for V1.8 was generated successfully. No real payment settlement is tested.

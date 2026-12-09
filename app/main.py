@@ -10,7 +10,7 @@ configure_logging(settings.app_env)
 
 app = FastAPI(
     title=settings.app_name,
-    version="1.7.0",
+    version="1.8.0",
     debug=settings.debug,
     docs_url="/docs" if settings.debug else None,
     redoc_url="/redoc" if settings.debug else None,

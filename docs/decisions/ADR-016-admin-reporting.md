@@ -1,0 +1,14 @@
+# ADR-016 — Admin reporting and commercial cost snapshots
+
+Status: Accepted for reference backend V1.8.
+
+## Decisions
+
+- Expose read-only reports behind active administrator JWT authorization. No customer contact details, OTPs, secrets, or password hashes are returned. Financial inputs are integer Toman.
+- Default window is the most recent 30 UTC Gregorian calendar days including today. Explicit inclusive date ranges are bounded to 3,660 days; daily/monthly/yearly periods are returned only when orders exist. Refund events are separately filtered by their own event date. Inventory is current regardless of the requested date range.
+- Sales are based on order creation and current status, not payment settlement time. Paid/processing/shipped/delivered orders count as retained sales; pending, cancelled and refunded do not. Refunded order amounts and refund events are separate metrics and must not be subtracted again. Zero-total paid orders count as orders. Mock transactions remain included. Historical reports can change after refunds/status changes. Dashboard sections use multiple read queries and are not a single accounting-close snapshot under concurrent writes.
+- Product rankings aggregate quantities and pre-order-discount item revenue; unsold catalog products are included. Current names are labels, not historical snapshots. Customer registration timestamps are not stored, so registered/active customer counts are current, not new-customer cohorts. Buyer rows use user IDs only. Coupon snapshot codes are preferred; legacy rows fall back to current coupon codes if available.
+- Optional nonnegative catalog unit cost is admin-editable and copied to new order lines at checkout. Null is unknown; zero is a deliberately supplied zero cost. Never rewrite historical orders from current cost. Estimated merchandise margin = retained merchandise subtotal minus order discounts minus sum of order-item cost snapshots. Return null if any cost is unknown or order items are missing/inconsistent. Not net profit: shipping expenses, payment fees, tax, overhead and lot-level cost accounting are not modeled.
+- Inventory values use current retail/unit cost multiplied by physical on-hand units, including reserved units; missing-cost quantities are surfaced separately. This is not FIFO or weighted-average accounting valuation. Low stock uses available units, not on-hand units.
+- JSON default; CSV and XLSX export the selected report/page. Tabular pages max 1,000 rows. Export metadata declares basis/date/currency. Strings with formula-leading characters are escaped; XLSX values beyond 15 digits are text for precision. CSV consumers must import large integers as text if using Excel. Blank cells mean unknown or absent.
+- No new UI, finance-provider integration, or production readiness claim. Deployment must enforce TLS, access controls and review.

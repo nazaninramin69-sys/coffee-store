@@ -206,3 +206,36 @@ def test_pg_coupon_global_limit_across_distinct_stock(pg_sessions):
         assert db.query(Order).count() == 1
         assert db.query(Coupon).one().used_count == 1
         assert sum(i.reserved for i in db.query(Inventory)) == 1
+
+
+def test_pg_reporting_utc_cost_and_exact_large_inventory(pg_sessions):
+    from datetime import date, datetime, timezone
+    from app.models import ProductVariant
+    from app.services.reporting import ReportingService
+
+    with pg_sessions() as db:
+        user, address, _, variant, inventory, _ = setup_customer(db)
+        variant.unit_cost_toman = 200000
+        db.commit()
+        cart = CartService(db, settings())
+        cart.add_item(user.id, variant.id, 2)
+        order = cart.checkout(user.id, address.id)
+        order.created_at = datetime(2026, 1, 31, 23, 59, tzinfo=timezone.utc)
+        db.commit()
+        _, p = PaymentService(db, settings()).start(order.id, user.id)
+        proof = get_gateway(settings()).sign(p.authority, p.amount_toman, "success")
+        PaymentService(db, settings()).callback(p.authority, "success", proof)
+        # Current catalog cost must not rewrite the order's cost snapshot. This also tests
+        # numeric widening on PostgreSQL (8 units times 9e18 exceeds bigint).
+        db.get(ProductVariant, variant.id).unit_cost_toman = 9_000_000_000_000_000_000
+        db.commit()
+        db.execute(text("SET LOCAL TIME ZONE 'Asia/Tehran'"))
+        service = ReportingService(db, date(2026, 1, 31), date(2026, 1, 31))
+        assert service.series("day")[0]["period"] == "2026-01-31"
+        assert service.series("month")[0]["period"] == "2026-01"
+        assert service.series("year")[0]["period"] == "2026"
+        result = service.dashboard()
+        assert result["sales"]["retained_orders"] == 1
+        assert result["margin"]["estimated_merchandise_margin_toman"] == 600000
+        assert result["inventory_current"]["current_cost_value_toman"] == 72_000_000_000_000_000_000
+        assert ReportingService(db, date(2026, 2, 1), date(2026, 2, 1)).sales()["orders_created"] == 0
