@@ -1,11 +1,11 @@
-# V1.9 deployment guide — controlled staging baseline
+# V2.0 deployment guide — controlled staging baseline
 
 This repository is a reference backend. A production-configured staging instance is possible, but it is not a live store: real payment and SMS adapters, merchant/provider credentials, reconciliation, independent security review and operations sign-off are still required. No frontend or live deployment target is provided.
 
 ## Environments
 
 - Local Windows: keep `APP_ENV=development`, `DEBUG=true`, your existing PostgreSQL URL and secrets. Console SMS logs OTPs; mock payments simulate funds only. Never expose this environment to the internet or share its logs.
-- CI: GitHub Actions creates a disposable PostgreSQL 18 database, runs the entire migration chain and `alembic check`, runs SQLite and PostgreSQL tests, builds the non-root image and tests import/UID. The credentials in the workflow are disposable test data. CI has read-only repository permissions except for the explicit manual publish job.
+- CI: GitHub Actions creates a disposable PostgreSQL 18 database, runs the entire migration chain and `alembic check`, runs SQLite and PostgreSQL tests, builds the non-root image and tests import/UID and live HTTP liveness. The credentials in the workflow are disposable test data. CI has read-only repository permissions except for the explicit manual publish job.
 - Production-configured staging: `APP_ENV=production`, `DEBUG=false`, unique random JWT and OTP keys, rate limiting on, explicit `ALLOWED_HOSTS` and optional HTTPS `CORS_ORIGINS` JSON arrays. Only `SMS_PROVIDER=disabled` and `PAYMENT_PROVIDER=disabled` are accepted until real adapters exist. Secrets are injected at runtime, never baked into the image.
 
 ## Container staging (Linux host; Docker Compose v2 required)
@@ -25,8 +25,8 @@ curl -f http://127.0.0.1:8000/health/ready
 
 The API and worker run as a non-root user with read-only root filesystem, a temporary `/tmp`, dropped capabilities and bounded container logs. The API binds only the host loopback address. The worker is an independent process, default sweep interval 60 seconds. Docker's restart policy restarts crashed processes; an unhealthy check does not itself guarantee a restart or trigger alerting.
 
-4. Terminate TLS at a trusted host reverse proxy. `deploy/nginx.conf.example` is a template for an HTTPS listener, HTTP redirect and request-size limit. Obtain real certificates, substitute host/certificate paths, review `nginx -t`, configure firewall and ensure the backend port is not publicly reachable. Set upstream timeouts, DDoS/edge limits and health/alert checks appropriate for your traffic. For actual public operation, block checkout and phone signup or restrict the site to staging users until adapters are enabled. Do not accept real orders with disabled payments.
-5. In CI, a clean database is migrated to head, and the same migration revision is checked by production readiness. No new V1.9 migration. When adding a future migration, update `EXPECTED_SCHEMA_REVISION` in `app/health/router.py` and the rollout script together.
+4. Terminate TLS at a trusted host reverse proxy. `deploy/nginx.conf.example` is a template for an HTTPS listener, HTTP redirect and request-size limit. Obtain real certificates, substitute host/certificate paths, review `nginx -t`, configure firewall and ensure the backend port is not publicly reachable. Set upstream timeouts, DDoS/edge limits and health/alert checks appropriate for your traffic. V2.0 automatically blocks checkout/payment initiation and new phone signup/OTP requests with disabled providers. Restrict the site to approved staging users until real adapters and all go-live gates are complete. Do not accept real orders with disabled payments.
+5. In CI, a clean database is migrated to head, and the same migration revision is checked by production readiness. No new V1.9 or V2.0 migration. When adding a future migration, update `EXPECTED_SCHEMA_REVISION` in `app/health/router.py` and the rollout script together.
 
 ## Monitoring and security controls
 

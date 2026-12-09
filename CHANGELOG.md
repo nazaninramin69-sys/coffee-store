@@ -1,5 +1,14 @@
 ## V1.9 — Deployment & Security Baseline
 
+## V2.0 — Final reference backend and QA
+
+- Require one registration identity; require the registration password for first phone verification. OTP login requires prior phone verification. Phone-only password reset can recover an unverified account and invalidates outstanding OTPs. Legacy dual identities retain email login but phone flows require ownership review.
+- Serialize password login, refresh rotation and reset by locking the user first; lock refresh rows on logout.
+- Disable new checkout/payment and phone signup/OTP requests in production when providers are disabled.
+- Add eight regression/end-to-end tests, two opt-in PostgreSQL authentication race tests, a fail-on-skips release test gate, Docker liveness smoke check and final release/security documentation.
+- No migration; head remains `a8d1e4b7c903`. Build: 130 tests passed, nine PostgreSQL cases skipped. Expected full suite: 139 passed.
+- Reference scope only: real PSP/SMS, verified email and identity linking, production deployment, frontend and independent security review remain pending.
+
 - Production startup guards for environment, secrets, database credentials, allowed hosts, CORS and simulated providers.
 - HTTP correlation IDs, generic internal errors, redacted validation responses, security headers, structured application logs and schema-aware readiness.
 - Configurable PostgreSQL pool and connection timeouts; separate runtime/test dependencies.

@@ -239,3 +239,58 @@ def test_pg_reporting_utc_cost_and_exact_large_inventory(pg_sessions):
         assert result["margin"]["estimated_merchandise_margin_toman"] == 600000
         assert result["inventory_current"]["current_cost_value_toman"] == 72_000_000_000_000_000_000
         assert ReportingService(db, date(2026, 2, 1), date(2026, 2, 1)).sales()["orders_created"] == 0
+
+
+def test_pg_refresh_rotation_serializes_on_user(pg_sessions):
+    from app.services.auth import AuthError, AuthService
+    from app.security.tokens import hash_password
+    from app.models import RefreshToken
+    with pg_sessions() as db:
+        user = User(full_name='Refresh QA', email='refresh@example.com', hashed_password=hash_password('refresh-test-password'))
+        db.add(user)
+        db.commit()
+        original = AuthService(db, settings()).issue_tokens(user)['refresh_token']
+    def rotate(db):
+        try:
+            return AuthService(db, settings()).refresh(original)['refresh_token']
+        except AuthError as exc:
+            return exc.status_code
+    results = race(pg_sessions, [rotate, rotate])
+    assert results.count(401) == 1 and sum(isinstance(v, str) for v in results) == 1
+    with pg_sessions() as db:
+        assert db.query(RefreshToken).filter_by(revoked_at=None).count() == 1
+
+
+def test_pg_password_reset_and_refresh_leave_no_active_old_sessions(pg_sessions):
+    from datetime import datetime, timedelta, timezone
+    from app.services.auth import AuthError, AuthService
+    from app.security.tokens import hash_password, verify_password
+    from app.security.otp import hash_otp
+    from app.models import PhoneOTP, RefreshToken
+    config = settings()
+    phone = '+989123456789'
+    now = datetime.now(timezone.utc)
+    with pg_sessions() as db:
+        user = User(full_name='Reset QA', phone=phone, phone_verified_at=now,
+                    hashed_password=hash_password('old-password-for-reset'))
+        db.add(user)
+        db.commit()
+        original = AuthService(db, config).issue_tokens(user)['refresh_token']
+        db.add(PhoneOTP(phone=phone, purpose='password_reset', code_hash=hash_otp(phone, 'password_reset', '123456', config),
+                        expires_at=now+timedelta(minutes=5)))
+        db.commit()
+    def rotate(db):
+        try:
+            return AuthService(db, config).refresh(original)['refresh_token']
+        except AuthError as exc:
+            return exc.status_code
+    def reset(db):
+        AuthService(db, config).confirm_password_reset(phone, '123456', 'new-password-for-reset')
+        return 'reset'
+    results = race(pg_sessions, [rotate, reset])
+    assert results[1] == 'reset'
+    assert results[0] == 401 or isinstance(results[0], str)
+    with pg_sessions() as db:
+        user = db.query(User).filter_by(phone=phone).one()
+        assert verify_password('new-password-for-reset', user.hashed_password)
+        assert db.query(RefreshToken).filter_by(revoked_at=None).count() == 0

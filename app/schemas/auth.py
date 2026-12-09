@@ -39,8 +39,8 @@ class RegisterRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_identity(self):
-        if not self.email and not self.phone:
-            raise ValueError("Provide an email address or an Iranian mobile number")
+        if bool(self.email) == bool(self.phone):
+            raise ValueError("Provide exactly one of email or phone")
         return self
 
 
@@ -80,6 +80,13 @@ class PhoneOTPVerifyRequest(BaseModel):
     phone: str
     code: str = Field(pattern=r"^\d{6}$")
     purpose: Literal["verify_phone", "login"] = "verify_phone"
+    password: str | None = Field(default=None, min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def require_registration_password(self):
+        if self.purpose == "verify_phone" and not self.password:
+            raise ValueError("Registration password is required for phone verification")
+        return self
 
     @field_validator("phone")
     @classmethod

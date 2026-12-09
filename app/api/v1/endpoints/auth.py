@@ -194,7 +194,7 @@ def verify_phone_otp(
             return TokenPair.model_validate(
                 service.login_with_phone_otp(payload.phone, payload.code)
             )
-        service.verify_phone_otp(payload.phone, payload.code)
+        service.verify_phone_otp(payload.phone, payload.code, payload.password)
         return {"message": "Phone number verified"}
     except AuthError as exc:
         _handle_auth_error(exc)

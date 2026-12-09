@@ -2,9 +2,9 @@
 
 Professional reference backend for a domestic specialty coffee store operating in Iran.
 
-## Current release: V1.9 — Deployment & Security Baseline
+## Current release: V2.0 — Final Reference Backend
 
-Local verification: `python scripts/apply_v1_9.py` (no new database migration). See [V1.9 apply guide](V1_9_APPLY_GUIDE.md) and [deployment guide](docs/DEPLOYMENT.md). GitHub Actions checks a fresh PostgreSQL migration, the full test suite and a non-root Docker image. Production configuration rejects mock payment and console SMS. Live PSP/SMS, frontend, actual deployment and independent review remain pending.
+Local verification: `python scripts/apply_v2_0.py` (no new database migration). See [V2.0 apply guide](V2_0_APPLY_GUIDE.md), [release checklist](docs/RELEASE_CHECKLIST.md), [security policy](SECURITY.md) and [deployment guide](docs/DEPLOYMENT.md). GitHub Actions checks a fresh PostgreSQL migration, the full test suite without skipped cases, and a running non-root Docker image. This is the final planned **reference backend**, not a live store. Real PSP/SMS, frontend, actual deployment and independent review remain pending. Production mode blocks checkout and phone signup/OTP requests with disabled providers.
 
 ### Technology and architecture
 - FastAPI, PostgreSQL, SQLAlchemy 2.x, and Alembic
@@ -29,15 +29,15 @@ Set optional `unit_cost_toman` with `PATCH /api/v1/admin/variants/{variant_id}` 
 ## API endpoints
 
 ### Authentication
-- `POST /api/v1/auth/register` — register with email, phone, or both
+- `POST /api/v1/auth/register` — register with exactly one identity: email or phone
 - `POST /api/v1/auth/login` — email/password or verified phone/password login
 - `POST /api/v1/auth/refresh` — rotate refresh token
 - `POST /api/v1/auth/logout` — revoke submitted refresh token
 - `GET /api/v1/auth/me` — current authenticated user
 - `POST /api/v1/auth/phone/otp/request` — request phone verification or OTP login code
-- `POST /api/v1/auth/phone/otp/verify` — verify phone or complete OTP login
+- `POST /api/v1/auth/phone/otp/verify` — verify phone with registration password plus OTP, or complete OTP login for a previously verified phone-only account
 - `POST /api/v1/auth/password-reset/request` — request phone password-reset code
-- `POST /api/v1/auth/password-reset/confirm` — reset password and revoke refresh sessions
+- `POST /api/v1/auth/password-reset/confirm` — reset password, verify a phone-only account if needed, revoke refresh sessions and invalidate outstanding OTPs
 
 ### Shopping cart, checkout, and customer orders
 All endpoints require `Authorization: Bearer <access_token>`:
