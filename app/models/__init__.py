@@ -18,7 +18,11 @@ from app.models.auth_rate_limit_bucket import AuthRateLimitBucket
 from app.models.cart import Cart
 from app.models.cart_item import CartItem
 
+from app.models.shipping_method import ShippingMethod
+from app.models.refund import Refund
+
 __all__ = [
+    "ShippingMethod", "Refund",
     "product_category", "Product", "Category", "ProductVariant", "Warehouse",
     "Inventory", "InventoryMovement", "InventoryReservation", "User", "Address", "Order", "OrderItem",
     "Coupon", "Payment", "RefreshToken", "PhoneOTP", "AuthRateLimitBucket", "Cart", "CartItem",

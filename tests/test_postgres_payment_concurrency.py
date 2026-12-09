@@ -132,3 +132,77 @@ def test_pg_checkout_competing_for_same_stock(pg_sessions):
         inv = db.get(Inventory, iid)
         assert (inv.on_hand, inv.reserved) == (10, 7)
         assert db.query(Order).count() == 1
+
+
+def test_pg_duplicate_refund_is_atomic(pg_sessions):
+    from app.models import Refund
+    uid, oid, iid = create_order(pg_sessions)
+    with pg_sessions() as db:
+        admin = User(full_name="Refund admin", email="refund-admin@example.com", hashed_password="unused-test-hash", is_admin=True)
+        db.add(admin)
+        db.commit()
+        aid = admin.id
+        _, p = PaymentService(db, settings()).start(oid, uid)
+        authority = p.authority
+        proof = get_gateway(settings()).sign(authority, p.amount_toman, "success")
+        PaymentService(db, settings()).callback(authority, "success", proof)
+    results = race(pg_sessions, [lambda db: PaymentService(db, settings()).refund(oid, aid, "Test refund").id] * 2)
+    assert results[0] == results[1]
+    with pg_sessions() as db:
+        inv = db.get(Inventory, iid)
+        assert (inv.on_hand, inv.reserved) == (10, 0)
+        assert db.query(Refund).count() == 1
+        assert db.query(InventoryMovement).count() == 2
+        assert db.get(Order, oid).status == "refunded"
+
+
+def test_pg_refund_vs_shipment(pg_sessions):
+    from app.models import Refund
+    uid, oid, iid = create_order(pg_sessions)
+    with pg_sessions() as db:
+        admin = User(full_name="Refund admin", email="refund-admin@example.com", hashed_password="unused-test-hash", is_admin=True)
+        db.add(admin)
+        db.commit()
+        aid = admin.id
+        _, p = PaymentService(db, settings()).start(oid, uid)
+        authority = p.authority
+        proof = get_gateway(settings()).sign(authority, p.amount_toman, "success")
+        svc = PaymentService(db, settings())
+        svc.callback(authority, "success", proof)
+        svc.transition(oid, "processing")
+    def refund(db):
+        PaymentService(db, settings()).refund(oid, aid, "Test refund")
+        return "refunded"
+    results = race(pg_sessions, [refund, lambda db: PaymentService(db, settings()).transition(oid, "shipped").status])
+    assert results in (["refunded", 409], [409, "shipped"])
+    with pg_sessions() as db:
+        order = db.get(Order, oid)
+        inv = db.get(Inventory, iid)
+        assert inv.on_hand == (10 if order.status == "refunded" else 8)
+        assert db.query(Refund).count() == (1 if order.status == "refunded" else 0)
+
+
+def test_pg_coupon_global_limit_across_distinct_stock(pg_sessions):
+    from app.models import Coupon, ProductVariant
+    with pg_sessions() as db:
+        u, a, product, variant, inv, _ = setup_customer(db)
+        other = User(full_name="Second customer", email="second@example.com", hashed_password=u.hashed_password)
+        second_variant = ProductVariant(product_id=product.id, sku="SECOND-250", weight_grams=250,
+                                        grind_type="whole_bean", price_toman=500000)
+        db.add_all([other, second_variant])
+        db.flush()
+        other_address = Address(user_id=other.id, title="Home", recipient_name="Second", phone="09123456789",
+                                country="Iran", city="Tehran", address_line="Example", postal_code="1234567890")
+        second_inv = Inventory(variant_id=second_variant.id, warehouse_id=inv.warehouse_id, on_hand=10, reserved=0)
+        coupon = Coupon(code="RACE", discount_type="fixed", discount_value=1000, usage_limit=1, is_active=True)
+        db.add_all([other_address, second_inv, coupon])
+        db.commit()
+        pairs = [(u.id, a.id), (other.id, other_address.id)]
+        for (uid, _), vid in zip(pairs, (variant.id, second_variant.id)):
+            CartService(db, settings()).add_item(uid, vid, 1)
+    outcomes = race(pg_sessions, [lambda db, pair=pair: CartService(db, settings()).checkout(*pair, "RACE").status for pair in pairs])
+    assert outcomes.count("pending") == 1 and outcomes.count(422) == 1
+    with pg_sessions() as db:
+        assert db.query(Order).count() == 1
+        assert db.query(Coupon).one().used_count == 1
+        assert sum(i.reserved for i in db.query(Inventory)) == 1

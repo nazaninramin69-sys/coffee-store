@@ -1,3 +1,13 @@
+## V1.7 — Refunds, Promotions, Shipping & Expiry Worker
+
+- Admin coupon creation/update/listing, per-customer limits and maximum discounts.
+- Named shipping methods, optional weight ceilings and free-shipping thresholds, checkout quotes and immutable order snapshots.
+- Admin-only full mock refunds of paid/unshipped orders, compensating stock returns and immutable refund audits; no real financial movement.
+- Paginated periodic expiry worker, preserving unresolved payments for reconciliation.
+- Migration `f7c9e1a4b632`, guarded local rollout script, 11 new SQLite tests and 3 new opt-in PostgreSQL concurrency tests.
+- Package verification: 95 passed, 6 PostgreSQL tests skipped; offline PostgreSQL upgrade SQL generated. Target migration, schema check, and 101-test full run remain pending.
+- Limitations: real PSP and SMS, partial/physical/post-shipment refunds, zero-total reversal, carrier integration, and production deployment remain pending.
+
 ## V1.6 — Payment and Order Lifecycle
 
 - Payment deadlines, unique gateway authorities and one open/successful attempt per order.

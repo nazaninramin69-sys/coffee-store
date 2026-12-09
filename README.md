@@ -2,7 +2,7 @@
 
 Professional reference backend for a domestic specialty coffee store operating in Iran.
 
-## Current release: V1.6 — Payment and Order Lifecycle
+## Current release: V1.7 — Refunds, Promotions, Shipping & Expiry Worker
 
 ### Technology and architecture
 - FastAPI, PostgreSQL, SQLAlchemy 2.x, and Alembic
@@ -48,9 +48,18 @@ All endpoints require `Authorization: Bearer <access_token>`:
 - `POST /api/v1/payments/mock/{authority}/simulate` — development/test only, authenticated order owner.
 - `POST /api/v1/payments/mock/callback` — verify signed simulated outcome; no real charge.
 - `GET /api/v1/admin/orders`, `PATCH /api/v1/admin/orders/{id}/status`, `POST /api/v1/admin/orders/{id}/cancel`, `POST /api/v1/admin/orders/expire` — admin order workflow.
-- `python -m app.cli expire-orders` — bounded expiry maintenance; schedule externally.
+- `python -m app.cli expire-orders` — one paginated expiry sweep; `expire-orders-worker` runs periodic sweeps in a separate process.
 
-Payments are disabled by default. Mock mode requires an independent secret and a development/test environment. Real Iranian PSP integration, refunds and reconciliation remain pending. See [V1.6 apply guide](V1_6_APPLY_GUIDE.md) and [ADR-014](docs/decisions/ADR-014-payment-order-lifecycle.md).
+Payments are disabled by default. Mock mode requires an independent secret and a development/test environment. Real Iranian PSP integration and real payment/refund reconciliation remain pending. Simulated full refunds are available in V1.7. See [V1.6 apply guide](V1_6_APPLY_GUIDE.md) and [ADR-014](docs/decisions/ADR-014-payment-order-lifecycle.md).
+
+### Promotions, shipping and refunds (V1.7)
+- `GET/POST /api/v1/admin/coupons`, `PUT /api/v1/admin/coupons/{id}` — configure coupons, discount caps, total/per-customer limits and activation windows.
+- `GET /api/v1/shipping/methods`, `GET/POST /api/v1/admin/shipping/methods`, `PUT /api/v1/admin/shipping/methods/{id}` — domestic weight-based pricing methods.
+- `POST /api/v1/checkout/quote` — advisory, no-write estimate; checkout accepts an optional shipping method code and snapshots the final method and coupon code.
+- `POST/GET /api/v1/admin/orders/{id}/refund` and `GET /api/v1/orders/{id}/refund` — audited full mock refunds of paid, unshipped orders; no actual funds move.
+- `python -m app.cli expire-orders-worker --interval-seconds 60` — optional supervised maintenance process.
+
+See [V1.7 apply guide](V1_7_APPLY_GUIDE.md) and [ADR-015](docs/decisions/ADR-015-refunds-promotions-shipping.md) for examples and explicit policy limitations.
 
 ### Public catalog and health
 - `GET /health/live`
@@ -114,19 +123,13 @@ Do not use the example placeholder secrets. Generate real secrets before running
 
 ### Migrations
 
-The V1.4 migration is `c4f8a91d2e70`. V1.5 adds carts and cart items in migration `d5a7c9e2f410`. The expected revision before applying V1.5 is `c4f8a91d2e70`.
-
-Create and verify a fresh PostgreSQL backup first. Then run:
+V1.7 migration is `f7c9e1a4b632`, following V1.6 `e6b8d0f3a521`. For an existing V1.6 installation, use the guarded rollout script from the repository root:
 
 ```powershell
-pytest -q
-alembic current
-alembic heads
-alembic upgrade head
-alembic current
-alembic check
-pytest -q
+python scripts/apply_v1_7.py
 ```
+
+It checks revisions, creates an external backup, applies the migration, checks the schema and runs the full SQLite and opt-in PostgreSQL suite once. For a fresh install use the normal `alembic upgrade head` after configuring a new database; the guarded script intentionally expects an existing V1.6 or V1.7 database.
 
 Run the application:
 
@@ -141,9 +144,9 @@ OpenAPI in development: http://127.0.0.1:8000/docs
 - `SHIPPING_BASE_TOMAN` is the base delivery fee.
 - `SHIPPING_PER_KG_TOMAN` is charged for each started kilogram of total cart weight.
 - `FREE_SHIPPING_THRESHOLD_TOMAN` makes shipping free when the pre-discount merchandise subtotal reaches the threshold.
-- All monetary settings are integer Toman. Set them to values appropriate for the business before enabling checkout.
+- All monetary settings are integer Toman. These are fallback STANDARD rates; admin-managed methods can override them. Set real business rates before enabling checkout.
 - Checkout locks inventory rows, creates order-item price/product snapshots, reserves stock, increments a valid coupon's usage count, and clears the cart in one transaction.
-- Orders remain `pending` until a payment integration is implemented. Customers can cancel pending orders; cancellation releases reservations and restores the applied coupon usage count. Payment capture and fulfillment are not part of V1.5.
+- Orders begin `pending`; a verified mock payment fulfills stock and marks the order `paid`. Pending cancellation releases reservations and restores coupon usage. V1.7 adds full simulated pre-shipment refunds that retain coupon usage. Real payment and refund processing remain disabled.
 
 ### Local OTP delivery and production SMS
 `SMS_PROVIDER=console` is a development-only adapter. It writes the OTP message to the application log so the flow can be tested without purchasing SMS service. It is rejected outside development/test. No SMS vendor has been selected or integrated; implement a provider-specific adapter behind `SmsSender` before production deployment.
