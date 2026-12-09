@@ -19,6 +19,7 @@ class VariantCreate(BaseModel):
     weight_grams: int = Field(gt=0, le=100_000)
     grind_type: GrindType
     price_toman: int = Field(gt=0, le=9_000_000_000_000_000_000)
+    unit_cost_toman: int | None = Field(default=None, ge=0, le=9_000_000_000_000_000_000)
 
     @field_validator("sku")
     @classmethod
@@ -34,6 +35,7 @@ class VariantUpdate(BaseModel):
     weight_grams: int | None = Field(default=None, gt=0, le=100_000)
     grind_type: GrindType | None = None
     price_toman: int | None = Field(default=None, gt=0, le=9_000_000_000_000_000_000)
+    unit_cost_toman: int | None = Field(default=None, ge=0, le=9_000_000_000_000_000_000)
     is_active: bool | None = None
 
     @field_validator("sku")
@@ -117,6 +119,7 @@ class VariantAdminRead(BaseModel):
     weight_grams: int
     grind_type: str
     price_toman: int
+    unit_cost_toman: int | None
     is_active: bool
     on_hand: int
     reserved: int

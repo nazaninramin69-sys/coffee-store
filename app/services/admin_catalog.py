@@ -117,7 +117,7 @@ class AdminCatalogService:
         if variant is None:
             raise AdminCatalogNotFound("Variant not found")
         changes = payload.model_dump(exclude_unset=True)
-        if any(value is None for value in changes.values()):
+        if any(value is None and key != "unit_cost_toman" for key, value in changes.items()):
             raise AdminCatalogValidationError("Variant fields cannot be set to null")
         for key, value in changes.items():
             setattr(variant, key, value)

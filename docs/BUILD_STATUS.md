@@ -122,4 +122,16 @@
 - [ ] Real PSP refunds/reconciliation, partial/physical returns and zero-total reversal
 - [ ] Production SMS, carrier integration, reporting, CI/CD and external security review
 
-Project owner reported 87 successful V1.6 tests; V1.7 still needs target verification. The local mock gateway does not transfer funds.
+Project owner reported 87 successful V1.6 tests and 101 successful V1.7 tests. Raw V1.7 migration output was not supplied. The local mock gateway does not transfer funds.
+
+
+## V1.8 — Admin Reporting & Cost Snapshots
+
+- [x] Admin-only dashboard and sales series by UTC day/month/year
+- [x] Product rankings, customer purchasing activity, inventory and low stock, coupon usage and refund events
+- [x] Native XLSX and UTF-8 CSV export, pagination and formula-safe cells
+- [x] Optional unit cost in admin catalog, immutable checkout cost snapshots and incomplete-cost indicators
+- [x] Migration `a8d1e4b7c903`, offline PostgreSQL upgrade SQL and guarded rollout script
+- [x] 103 SQLite tests passed, 7 PostgreSQL cases collected/skipped
+- [ ] Target PostgreSQL migration, schema check and all 110 tests
+- [ ] Production PSP/SMS, reconciliation, returns, deployment, independent security review and frontend

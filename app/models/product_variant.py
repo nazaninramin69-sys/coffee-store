@@ -13,6 +13,7 @@ class ProductVariant(Base):
     __table_args__ = (
         CheckConstraint("weight_grams > 0", name="ck_product_variants_weight_positive"),
         CheckConstraint("price_toman > 0", name="ck_product_variants_price_positive"),
+        CheckConstraint("unit_cost_toman IS NULL OR unit_cost_toman >= 0", name="ck_product_variants_unit_cost_nonnegative"),
         CheckConstraint(
             "grind_type IN ('whole_bean', 'espresso', 'moka_pot', 'filter', 'french_press', 'cold_brew', 'turkish', 'other')",
             name="ck_product_variants_grind_type_valid",
@@ -28,6 +29,7 @@ class ProductVariant(Base):
     weight_grams: Mapped[int] = mapped_column(Integer, nullable=False)
     grind_type: Mapped[str] = mapped_column(String(30), nullable=False)
     price_toman: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    unit_cost_toman: Mapped[int | None] = mapped_column(BigInteger)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

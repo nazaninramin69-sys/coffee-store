@@ -45,7 +45,7 @@ class Order(Base):
     shipping_cost_toman: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0", nullable=False)
     total_toman: Mapped[int] = mapped_column(BigInteger, nullable=False)
     payment_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
     user: Mapped["User"] = relationship(back_populates="orders")
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order", passive_deletes="all")

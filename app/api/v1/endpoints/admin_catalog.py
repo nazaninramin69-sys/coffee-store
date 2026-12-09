@@ -50,6 +50,7 @@ def _variant_admin_read(variant: ProductVariant) -> VariantAdminRead:
         weight_grams=variant.weight_grams,
         grind_type=variant.grind_type,
         price_toman=variant.price_toman,
+        unit_cost_toman=variant.unit_cost_toman,
         is_active=variant.is_active,
         on_hand=on_hand,
         reserved=reserved,

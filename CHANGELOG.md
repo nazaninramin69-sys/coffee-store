@@ -1,3 +1,12 @@
+## V1.8 — Admin Reporting & Cost Snapshots
+
+- Administrator-only dashboard, daily/monthly/yearly sales, product rankings including unsold items, customer activity, current inventory valuation and low-stock filtering, coupon and refund reporting.
+- Date windows, bounded pagination, UTF-8 CSV and native XLSX exports with formula-injection protection; cost fields remain administrator-only.
+- Optional catalog unit cost copied at checkout into the order item; unknown legacy costs are never inferred from today's prices.
+- Migration `a8d1e4b7c903` adds nullable cost columns, non-negative checks and date indexes; all nine preceding migrations preserved byte-for-byte.
+- Package verification: 103 SQLite tests passed, 7 PostgreSQL tests skipped (including one new UTC and large-value test). PostgreSQL upgrade SQL generated; full target run expected to yield 110 passed.
+- Reporting is order-cohort based, not cash flow. Estimated merchandise margin excludes actual shipping, taxes, fees and overhead. Real PSP/SMS and production deployment remain pending.
+
 ## V1.7 — Refunds, Promotions, Shipping & Expiry Worker
 
 - Admin coupon creation/update/listing, per-customer limits and maximum discounts.
