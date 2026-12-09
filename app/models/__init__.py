@@ -15,9 +15,11 @@ from app.models.payment import Payment
 from app.models.refresh_token import RefreshToken
 from app.models.phone_otp import PhoneOTP
 from app.models.auth_rate_limit_bucket import AuthRateLimitBucket
+from app.models.cart import Cart
+from app.models.cart_item import CartItem
 
 __all__ = [
     "product_category", "Product", "Category", "ProductVariant", "Warehouse",
     "Inventory", "InventoryMovement", "InventoryReservation", "User", "Address", "Order", "OrderItem",
-    "Coupon", "Payment", "RefreshToken", "PhoneOTP", "AuthRateLimitBucket",
+    "Coupon", "Payment", "RefreshToken", "PhoneOTP", "AuthRateLimitBucket", "Cart", "CartItem",
 ]

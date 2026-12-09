@@ -8,7 +8,7 @@ Run from the repository root with the virtual environment active:
 pytest -q
 ```
 
-Package-build verification: **62 passed** using isolated in-memory SQLite. The suite covers catalog, admin authorization, inventory operations, domain constraints, model relationships, health endpoints, email authentication, phone normalization and registration, OTP verification and login, password reset, refresh-session revocation, and rate-limit bucket behavior.
+Package-build verification for V1.5: **73 passed** using isolated in-memory SQLite. The suite covers catalog, admin authorization, inventory operations, domain constraints, model relationships, health endpoints, email authentication, phone normalization and registration, OTP verification and login, password reset, refresh-session revocation, rate-limit bucket behavior, shopping cart operations, checkout totals, coupon validation, inventory reservations, and order cancellation.
 
 ## Migration checks
 
@@ -17,8 +17,9 @@ Current migration chain:
 - `a81d6e4c9f20` — inventory reservations
 - `b7c2d9e41a60` — refresh-token sessions
 - `c4f8a91d2e70` — phone authentication, OTP, and rate-limit buckets
+- `d5a7c9e2f410` — shopping carts and cart items
 
-Before applying V1.4 to PostgreSQL, create a fresh backup and confirm the current revision is `b7c2d9e41a60`.
+Before applying V1.5 to PostgreSQL, create a fresh backup and confirm the current revision is `c4f8a91d2e70`.
 
 ```powershell
 alembic current
@@ -28,12 +29,14 @@ alembic current
 alembic check
 ```
 
-The V1.4 migration SQL was generated in PostgreSQL offline mode as a syntax/DDL review. The target PostgreSQL instance must still execute the migration and `alembic check`.
+The V1.4 migration was applied to the project owner’s PostgreSQL database. The V1.5 migration SQL was generated for the new revision only. The V1.5 migration must still be applied to the target PostgreSQL instance and followed by `alembic check`.
 
 ## PostgreSQL integration checks still required
 
-- Apply migration `c4f8a91d2e70` against the actual PostgreSQL database.
+- Apply migration `d5a7c9e2f410` against the actual PostgreSQL database.
 - Verify `alembic check` reports no pending model changes.
+- Exercise cart, checkout, coupon, and cancellation APIs against PostgreSQL.
+- Verify concurrent checkout requests cannot over-reserve stock.
 - Exercise phone registration, OTP, password reset, and rate limits against PostgreSQL.
 - Verify concurrent OTP issuance and rate-limit bucket updates under parallel requests.
 - Verify inventory reservation/fulfillment concurrency (existing V1.2 follow-up).

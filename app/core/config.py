@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +28,12 @@ class Settings(BaseSettings):
 
     # Database-backed authentication rate limiting.
     auth_rate_limit_enabled: bool = True
+
+    # Cart checkout and shipping policy (integer Toman).
+    checkout_warehouse_code: str = "MAIN"
+    shipping_base_toman: int = Field(default=50000, ge=0)
+    shipping_per_kg_toman: int = Field(default=20000, ge=0)
+    free_shipping_threshold_toman: int = Field(default=5000000, ge=0)
 
     model_config = SettingsConfigDict(
         env_file=".env",

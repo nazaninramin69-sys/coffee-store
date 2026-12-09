@@ -52,11 +52,31 @@
 - [x] Migration `c4f8a91d2e70`
 - [x] Package suite: 62 tests passed on isolated SQLite
 - [x] PostgreSQL migration SQL generated successfully in offline mode for review
-- [ ] Apply V1.4 migration and run `alembic check` on the target PostgreSQL database
+- [x] Apply V1.4 migration and run `alembic check` on the target PostgreSQL database
 - [ ] Run V1.4 API and concurrency checks against PostgreSQL
 - [ ] Select and integrate a production SMS provider
 - [ ] Configure trusted proxy IP handling when deployed behind a reverse proxy
 - [ ] External production security review
+
+## V1.5 — Shopping Cart and Checkout
+
+- [x] One persistent cart per customer
+- [x] Add, update, remove, and clear cart items
+- [x] Validate active variants and available stock
+- [x] Authenticated checkout using an address owned by the customer
+- [x] Immutable order-item snapshots
+- [x] Transactional stock reservations with PostgreSQL row locks
+- [x] Percentage and fixed coupon validation and usage limits
+- [x] Configurable integer-Toman, weight-based shipping and free-shipping threshold
+- [x] Customer order list and detail endpoints
+- [x] Pending-order cancellation releases stock reservations
+- [x] Migration `d5a7c9e2f410`
+- [x] Automated cart and checkout API tests — 73 total project tests passed on isolated SQLite
+- [x] Generate PostgreSQL DDL for V1.5 migration `d5a7c9e2f410` in offline mode
+- [ ] Apply V1.5 migration and run `alembic check` on the target PostgreSQL database
+- [ ] Verify concurrent checkout/reservation behavior against PostgreSQL
+- [ ] Payment gateway integration and payment-driven fulfillment (next release)
+- [ ] Shipping-provider integration and admin order operations
 
 ## Important security notes
 
@@ -70,10 +90,8 @@
 
 ## Later phases
 
-- [ ] Email verification
-- [ ] Cart and checkout
-- [ ] Order creation and order lifecycle APIs
-- [ ] Payment lifecycle and provider integration
-- [ ] Coupons, tax, shipping, and refunds
-- [ ] PostgreSQL inventory concurrency tests
+- [ ] Payment gateway integration and payment-driven order fulfillment
+- [ ] Shipping-provider integration and admin order operations
+- [ ] Tax, refunds, and advanced coupon administration
+- [ ] PostgreSQL inventory and checkout concurrency tests
 - [ ] CI/CD and deployment hardening
