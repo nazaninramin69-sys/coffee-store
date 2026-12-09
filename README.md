@@ -2,7 +2,7 @@
 
 Professional reference backend for a domestic specialty coffee store operating in Iran.
 
-## Current release: V1.4 — Phone Authentication and Security
+## Current release: V1.5 — Shopping Cart and Checkout
 
 ### Technology and architecture
 - FastAPI, PostgreSQL, SQLAlchemy 2.x, and Alembic
@@ -13,6 +13,8 @@ Professional reference backend for a domestic specialty coffee store operating i
 - Email/password and Iranian mobile authentication
 - JWT access tokens and rotating opaque refresh tokens
 - Database-backed OTP and authentication rate-limit buckets
+- Per-customer shopping carts and transactional checkout with inventory reservations
+- Order snapshots, coupon discounts, and configurable weight-based shipping
 
 ## API endpoints
 
@@ -26,6 +28,18 @@ Professional reference backend for a domestic specialty coffee store operating i
 - `POST /api/v1/auth/phone/otp/verify` — verify phone or complete OTP login
 - `POST /api/v1/auth/password-reset/request` — request phone password-reset code
 - `POST /api/v1/auth/password-reset/confirm` — reset password and revoke refresh sessions
+
+### Shopping cart, checkout, and customer orders
+All endpoints require `Authorization: Bearer <access_token>`:
+- `GET /api/v1/cart` — get the current customer's cart
+- `POST /api/v1/cart/items` — add a variant and quantity
+- `PATCH /api/v1/cart/items/{item_id}` — update quantity
+- `DELETE /api/v1/cart/items/{item_id}` — remove an item
+- `DELETE /api/v1/cart` — clear the cart
+- `POST /api/v1/checkout` — create an order from the cart, apply an optional coupon, calculate shipping, and reserve stock
+- `GET /api/v1/orders` — list the current customer's orders
+- `GET /api/v1/orders/{order_id}` — retrieve an owned order
+- `POST /api/v1/orders/{order_id}/cancel` — cancel a pending order and release its stock reservations
 
 ### Public catalog and health
 - `GET /health/live`
@@ -89,7 +103,7 @@ Do not use the example placeholder secrets. Generate real secrets before running
 
 ### Migrations
 
-The current database revision before V1.4 is `b7c2d9e41a60`. The V1.4 migration is `c4f8a91d2e70`.
+The V1.4 migration is `c4f8a91d2e70`. V1.5 adds carts and cart items in migration `d5a7c9e2f410`. The expected revision before applying V1.5 is `c4f8a91d2e70`.
 
 Create and verify a fresh PostgreSQL backup first. Then run:
 
@@ -110,6 +124,15 @@ uvicorn app.main:app --reload
 ```
 
 OpenAPI in development: http://127.0.0.1:8000/docs
+
+### Checkout and shipping configuration
+- `CHECKOUT_WAREHOUSE_CODE=MAIN` selects the active warehouse from which checkout reserves inventory.
+- `SHIPPING_BASE_TOMAN` is the base delivery fee.
+- `SHIPPING_PER_KG_TOMAN` is charged for each started kilogram of total cart weight.
+- `FREE_SHIPPING_THRESHOLD_TOMAN` makes shipping free when the pre-discount merchandise subtotal reaches the threshold.
+- All monetary settings are integer Toman. Set them to values appropriate for the business before enabling checkout.
+- Checkout locks inventory rows, creates order-item price/product snapshots, reserves stock, increments a valid coupon's usage count, and clears the cart in one transaction.
+- Orders remain `pending` until a payment integration is implemented. Customers can cancel pending orders; cancellation releases reservations and restores the applied coupon usage count. Payment capture and fulfillment are not part of V1.5.
 
 ### Local OTP delivery and production SMS
 `SMS_PROVIDER=console` is a development-only adapter. It writes the OTP message to the application log so the flow can be tested without purchasing SMS service. It is rejected outside development/test. No SMS vendor has been selected or integrated; implement a provider-specific adapter behind `SmsSender` before production deployment.

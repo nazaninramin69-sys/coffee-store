@@ -25,6 +25,8 @@ def test_all_models_are_imported_and_mappers_configure():
         "refresh_tokens",
         "phone_otps",
         "auth_rate_limit_buckets",
+        "carts",
+        "cart_items",
     }
 
     assert set(Base.metadata.tables) == expected_tables

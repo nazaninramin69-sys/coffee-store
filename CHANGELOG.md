@@ -1,3 +1,32 @@
+## V1.5 — Shopping Cart and Checkout
+
+### Added
+- One persistent shopping cart per customer with add, update, remove, and clear operations.
+- Cart validation for active products/variants, configured checkout warehouse availability, and bounded quantities.
+- Authenticated customer checkout using an owned saved address.
+- Transactional order creation with immutable product/variant/price snapshots.
+- Inventory row locks and active inventory reservations created atomically with the order.
+- Percentage and fixed coupon application with validity dates, minimum subtotal, and usage-limit enforcement.
+- Configurable integer-Toman shipping: base fee plus each started kilogram, with a free-shipping merchandise-subtotal threshold.
+- Customer order listing, detail, and pending-order cancellation with reservation release and coupon usage restoration.
+- Alembic migration `d5a7c9e2f410` for carts and cart items.
+- Automated API tests for cart ownership, stock checks, checkout totals, coupons, reservations, and cancellation.
+
+### Scope and limitations
+- Orders are created in `pending` state. Payment gateway integration, payment confirmation, automatic fulfillment, shipping-provider integration, and admin order workflows are subsequent phases.
+- Checkout reserves from the warehouse configured by `CHECKOUT_WAREHOUSE_CODE` (default `MAIN`).
+- Free shipping is determined from the merchandise subtotal before coupon discount.
+
+### Configuration
+- `CHECKOUT_WAREHOUSE_CODE`
+- `SHIPPING_BASE_TOMAN`
+- `SHIPPING_PER_KG_TOMAN`
+- `FREE_SHIPPING_THRESHOLD_TOMAN`
+
+### Verification
+- The complete automated suite is run against isolated SQLite.
+- PostgreSQL migration execution and row-lock concurrency checks must be run on the target database before deployment.
+
 # Changelog
 
 Notable changes to the Coffee Store backend are documented here.
