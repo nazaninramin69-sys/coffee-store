@@ -13,3 +13,8 @@ build/
 .vscode/
 .idea/
 .DS_Store
+
+# Local database backups and environment variants
+*.dump
+.env.*
+!.env.example

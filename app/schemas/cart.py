@@ -71,6 +71,7 @@ class OrderRead(BaseModel):
     total_toman: int
     items: list[OrderItemRead]
     created_at: datetime
+    payment_due_at: datetime | None = None
 
 
 class CheckoutRead(BaseModel):

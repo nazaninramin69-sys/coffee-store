@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     shipping_per_kg_toman: int = Field(default=20000, ge=0)
     free_shipping_threshold_toman: int = Field(default=5000000, ge=0)
 
+    # Payment simulation is opt-in and never allowed in production.
+    payment_provider: Literal["disabled", "mock"] = "disabled"
+    payment_mock_secret: str | None = None
+    order_payment_ttl_minutes: int = Field(default=30, ge=1, le=1440)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

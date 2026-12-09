@@ -95,3 +95,15 @@
 - [ ] Tax, refunds, and advanced coupon administration
 - [ ] PostgreSQL inventory and checkout concurrency tests
 - [ ] CI/CD and deployment hardening
+
+## V1.6 — Payment and Order Lifecycle
+
+- [x] Development-only mock payment and signed callbacks
+- [x] Atomic payment/stock fulfillment, retry, cancellation, expiry command
+- [x] Admin order transitions and customer address CRUD
+- [x] Migration `e6b8d0f3a521` and offline PostgreSQL SQL generation
+- [x] 84 SQLite tests passed
+- [ ] Apply migration and run schema check on target PostgreSQL
+- [ ] Execute 3 opt-in PostgreSQL checkout/payment concurrency tests
+- [ ] Select and integrate real Iranian PSP, reconciliation and refunds
+- [ ] Configure recurring expiry maintenance and production deployment

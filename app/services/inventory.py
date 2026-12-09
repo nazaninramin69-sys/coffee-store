@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Inventory, InventoryMovement, InventoryReservation
+from app.models import Inventory, InventoryMovement, InventoryReservation, Order
 from app.repositories.inventory import InventoryRepository
 from app.services.admin_catalog import (
     AdminCatalogConflict,
@@ -82,6 +83,8 @@ class InventoryService:
         self, variant_id: int, payload: InventoryReservationCreate
     ) -> tuple[Inventory, InventoryReservation]:
         inventory = self._get_locked_inventory(variant_id, payload.warehouse_code)
+        if payload.reference_code.startswith("CS-"):
+            raise AdminCatalogConflict("Order references are reserved for checkout")
         self._ensure_unique_reservation_reference(
             self.repository, inventory.id, payload.reference_code
         )
@@ -108,6 +111,8 @@ class InventoryService:
         reservation = self.repository.get_reservation(reservation_id, for_update=True)
         if reservation is None:
             raise AdminCatalogNotFound("Reservation not found")
+        if self.db.scalar(select(Order.id).where(Order.order_number == reservation.reference_code)) is not None:
+            raise AdminCatalogConflict("Order reservations must be changed through order lifecycle")
         if reservation.status != "active":
             raise AdminCatalogConflict(
                 f"Only active reservations can be released (current status: {reservation.status})"
@@ -131,6 +136,8 @@ class InventoryService:
         reservation = self.repository.get_reservation(reservation_id, for_update=True)
         if reservation is None:
             raise AdminCatalogNotFound("Reservation not found")
+        if self.db.scalar(select(Order.id).where(Order.order_number == reservation.reference_code)) is not None:
+            raise AdminCatalogConflict("Order reservations must be changed through order lifecycle")
         if reservation.status != "active":
             raise AdminCatalogConflict(
                 f"Only active reservations can be fulfilled (current status: {reservation.status})"
